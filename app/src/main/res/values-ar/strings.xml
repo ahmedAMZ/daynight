@@ -76,4 +76,10 @@
     <string name="backup_failed">فشل إنشاء النسخة الاحتياطية</string>
     <string name="restore_done">تمت الاستعادة</string>
     <string name="restore_failed">هذا الملف ليس نسخة احتياطية صالحة</string>
+    <string name="style_discs">أقراص</string>
+    <string name="style_glass">زجاج</string>
+    <string name="style_ribbons">شرائط</string>
+    <string name="style_sun">شمس</string>
+    <string name="gen_shape_types">أنواع الأشكال</string>
+    <string name="gen_shapes_default">الافتراضي</string>
 </resources>

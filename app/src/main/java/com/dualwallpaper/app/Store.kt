@@ -34,7 +34,7 @@ object Store {
     }
 
     /** Last used generator settings (kept so they are included in backups). style "" = random. */
-    class GenSettings(val hue: Float, val sat: Float, val style: String, val count: Int)
+    class GenSettings(val hue: Float, val sat: Float, val style: String, val count: Int, val shapes: String)
 
     fun loadGen(context: Context): GenSettings {
         val p = prefs(context)
@@ -42,16 +42,18 @@ object Store {
             p.getFloat("gen_hue", 200f),
             p.getFloat("gen_sat", 0.65f),
             p.getString("gen_style", "") ?: "",
-            p.getInt("gen_count", 8)
+            p.getInt("gen_count", 8),
+            p.getString("gen_shapes", "") ?: ""
         )
     }
 
-    fun saveGen(context: Context, hue: Float, sat: Float, style: String, count: Int) {
+    fun saveGen(context: Context, hue: Float, sat: Float, style: String, count: Int, shapes: String) {
         prefs(context).edit()
             .putFloat("gen_hue", hue)
             .putFloat("gen_sat", sat)
             .putString("gen_style", style)
             .putInt("gen_count", count)
+            .putString("gen_shapes", shapes)
             .apply()
     }
 

@@ -35,6 +35,7 @@ object Backup {
                 settings.put("genSat", gen.sat.toDouble())
                 settings.put("genStyle", gen.style)
                 settings.put("genCount", gen.count)
+                settings.put("genShapes", gen.shapes)
                 putBytes(zip, "settings.json", settings.toString().toByteArray(Charsets.UTF_8))
 
                 for (mode in Mode.values()) {
@@ -94,7 +95,8 @@ object Backup {
             json.optDouble("genHue", 200.0).toFloat(),
             json.optDouble("genSat", 0.65).toFloat(),
             json.optString("genStyle", ""),
-            json.optInt("genCount", 8)
+            json.optInt("genCount", 8),
+            json.optString("genShapes", "")
         )
     }
 

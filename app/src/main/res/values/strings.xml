@@ -76,4 +76,10 @@
     <string name="backup_failed">Backup failed</string>
     <string name="restore_done">Backup restored</string>
     <string name="restore_failed">This is not a valid backup file</string>
+    <string name="style_discs">Discs</string>
+    <string name="style_glass">Glass</string>
+    <string name="style_ribbons">Ribbons</string>
+    <string name="style_sun">Sun</string>
+    <string name="gen_shape_types">Types of shapes</string>
+    <string name="gen_shapes_default">Default</string>
 </resources>

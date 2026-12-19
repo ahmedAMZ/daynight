@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+- Generator: removed the Cards, Waves, Petals, Nested and Confetti styles.
+- Generator: 4 new styles with big, calm shapes (Discs, Glass, Ribbons, Sun).
+- Generator: new "Types of shapes" picker under Number of shapes. Pick which Material-style shapes a style may draw; each style starts with its own default set.
+
 ## 1.2.0
 - Generator: 9 new styles learned from reference wallpapers (Organic, Petals, Aurora, Tiles, Contour, Pastel, Grain, Edges, Cards) and 5 new shapes (egg, drop, wedge, scallop, blob).
 - Generator: smaller previews, with room below for the controls.

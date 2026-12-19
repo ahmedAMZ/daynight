@@ -2,6 +2,7 @@ package com.dualwallpaper.app.ui
 
 import android.graphics.Bitmap
 import android.widget.Toast
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,6 +42,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -61,6 +63,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -77,6 +82,8 @@ import com.dualwallpaper.app.Generator
 import com.dualwallpaper.app.Images
 import com.dualwallpaper.app.Library
 import com.dualwallpaper.app.Mode
+import com.dualwallpaper.app.ShapeKind
+import com.dualwallpaper.app.Shapes
 import com.dualwallpaper.app.R
 import com.dualwallpaper.app.Store
 import kotlin.math.abs
@@ -94,7 +101,8 @@ private class Params(
     val sat: Float,
     val style: GenStyle?,
     val seed: Long,
-    val count: Int
+    val count: Int,
+    val kinds: List<ShapeKind>
 )
 
 private val presetHues = listOf(355f, 25f, 48f, 130f, 175f, 205f, 255f, 285f, 325f)
@@ -123,11 +131,20 @@ fun GeneratorScreen(onBack: () -> Unit) {
         saved.count.coerceIn(sp.min, sp.max)
     }
 
+    val initialKinds = remember {
+        val resolved = initialStyle ?: Generator.resolveStyle(null, initialSeed)
+        val parsed = saved.shapes.split(",").mapNotNull { name ->
+            ShapeKind.values().firstOrNull { it.name == name }
+        }
+        if (parsed.isEmpty()) Generator.defaultKinds(resolved) else parsed
+    }
+
     var hue by remember { mutableFloatStateOf(saved.hue) }
     var sat by remember { mutableFloatStateOf(saved.sat) }
     var count by remember { mutableIntStateOf(initialCount) }
     var style by remember { mutableStateOf(initialStyle) }
     var seed by remember { mutableLongStateOf(initialSeed) }
+    var kinds by remember { mutableStateOf(initialKinds) }
     var light by remember { mutableStateOf<Bitmap?>(null) }
     var dark by remember { mutableStateOf<Bitmap?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -137,7 +154,7 @@ fun GeneratorScreen(onBack: () -> Unit) {
 
     // History of generated wallpapers, for the previous / next arrows.
     val history = remember {
-        mutableStateListOf(Params(saved.hue, saved.sat, initialStyle, initialSeed, initialCount))
+        mutableStateListOf(Params(saved.hue, saved.sat, initialStyle, initialSeed, initialCount, initialKinds))
     }
     var idx by remember { mutableIntStateOf(0) }
 
@@ -155,27 +172,27 @@ fun GeneratorScreen(onBack: () -> Unit) {
     }
 
     // Regenerate the preview whenever an input changes (slider moves are debounced).
-    LaunchedEffect(hue, sat, style, seed, count) {
-        val snap = Params(hue, sat, style, seed, count)
+    LaunchedEffect(hue, sat, style, seed, count, kinds) {
+        val snap = Params(hue, sat, style, seed, count, kinds)
         val at = idx
         delay(120)
         val pair = withContext(Dispatchers.Default) {
             Pair(
-                Generator.generate(previewW, previewH, snap.hue, snap.sat, snap.style, snap.seed, false, snap.count),
-                Generator.generate(previewW, previewH, snap.hue, snap.sat, snap.style, snap.seed, true, snap.count)
+                Generator.generate(previewW, previewH, snap.hue, snap.sat, snap.style, snap.seed, false, snap.count, snap.kinds),
+                Generator.generate(previewW, previewH, snap.hue, snap.sat, snap.style, snap.seed, true, snap.count, snap.kinds)
             )
         }
         light = pair.first
         dark = pair.second
         if (at in history.indices) history[at] = snap
-        Store.saveGen(context, snap.hue, snap.sat, snap.style?.name ?: "", snap.count)
+        Store.saveGen(context, snap.hue, snap.sat, snap.style?.name ?: "", snap.count, snap.kinds.joinToString(",") { it.name })
     }
 
     val seedColor = hslColor(hue, sat, 0.5f)
     val resolvedStyle = Generator.resolveStyle(style, seed)
     val countSpec = Generator.spec(resolvedStyle)
     val shownCount = count.coerceIn(countSpec.min, countSpec.max)
-    val currentKey = "$hue|$sat|${style?.name}|$seed|$shownCount"
+    val currentKey = "$hue|$sat|${style?.name}|$seed|$shownCount|${kinds.joinToString(",") { it.name }}"
     val isFavorite = favKey == currentKey
 
     fun toast(resId: Int) {
@@ -188,6 +205,7 @@ fun GeneratorScreen(onBack: () -> Unit) {
         style = p.style
         seed = p.seed
         count = p.count
+        kinds = p.kinds
     }
 
     fun goTo(i: Int) {
@@ -198,11 +216,15 @@ fun GeneratorScreen(onBack: () -> Unit) {
     fun generateNew() {
         val newSeed = System.nanoTime()
         var newCount = shownCount
+        var newKinds = kinds
         if (style == null) {
             val after = Generator.resolveStyle(null, newSeed)
-            if (after != resolvedStyle) newCount = Generator.spec(after).default
+            if (after != resolvedStyle) {
+                newCount = Generator.spec(after).default
+                newKinds = Generator.defaultKinds(after)
+            }
         }
-        val p = Params(hue, sat, style, newSeed, newCount)
+        val p = Params(hue, sat, style, newSeed, newCount, newKinds)
         history.add(p)
         while (history.size > 60) history.removeAt(0)
         idx = history.size - 1
@@ -348,12 +370,10 @@ fun GeneratorScreen(onBack: () -> Unit) {
                             selected = style == option,
                             onClick = {
                                 style = option
-                                count = if (option != null) {
-                                    Generator.spec(option).default
-                                } else {
-                                    val sp = Generator.spec(Generator.resolveStyle(null, seed))
-                                    shownCount.coerceIn(sp.min, sp.max)
-                                }
+                                val target = option ?: Generator.resolveStyle(null, seed)
+                                val sp = Generator.spec(target)
+                                count = if (option != null) sp.default else shownCount.coerceIn(sp.min, sp.max)
+                                kinds = Generator.defaultKinds(target)
                             },
                             label = { Text(stringResource(styleLabel(option))) }
                         )
@@ -378,6 +398,36 @@ fun GeneratorScreen(onBack: () -> Unit) {
                     onValueChange = { count = it.roundToInt() },
                     valueRange = countSpec.min.toFloat()..countSpec.max.toFloat()
                 )
+
+                if (Generator.usesShapes(resolvedStyle)) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(stringResource(R.string.gen_shape_types), style = MaterialTheme.typography.labelLarge)
+                        TextButton(onClick = { kinds = Generator.defaultKinds(resolvedStyle) }) {
+                            Text(stringResource(R.string.gen_shapes_default))
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ShapeKind.values().forEach { kind ->
+                            ShapeTile(
+                                kind = kind,
+                                selected = kind in kinds,
+                                onClick = {
+                                    val next = if (kind in kinds) kinds - kind
+                                    else (kinds + kind).sortedBy { it.ordinal }
+                                    if (next.isNotEmpty()) kinds = next
+                                }
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -408,12 +458,13 @@ fun GeneratorScreen(onBack: () -> Unit) {
                         val st = style
                         val sd = seed
                         val cn = shownCount
+                        val kd = kinds
                         scope.launch {
                             busy = true
                             val ok = withContext(Dispatchers.IO) {
                                 try {
-                                    val l = Generator.generate(screenW, screenH, h, s, st, sd, false, cn)
-                                    val d = Generator.generate(screenW, screenH, h, s, st, sd, true, cn)
+                                    val l = Generator.generate(screenW, screenH, h, s, st, sd, false, cn, kd)
+                                    val d = Generator.generate(screenW, screenH, h, s, st, sd, true, cn, kd)
                                     val savedLight = Store.saveBitmap(context, Mode.LIGHT, l)
                                     val savedDark = Store.saveBitmap(context, Mode.DARK, d)
                                     l.recycle()
@@ -451,12 +502,13 @@ fun GeneratorScreen(onBack: () -> Unit) {
                         val st = style
                         val sd = seed
                         val cn = shownCount
+                        val kd = kinds
                         scope.launch {
                             busy = true
                             val ok = withContext(Dispatchers.IO) {
                                 try {
-                                    val l = Generator.generate(screenW, screenH, h, s, st, sd, false, cn)
-                                    val d = Generator.generate(screenW, screenH, h, s, st, sd, true, cn)
+                                    val l = Generator.generate(screenW, screenH, h, s, st, sd, false, cn, kd)
+                                    val d = Generator.generate(screenW, screenH, h, s, st, sd, true, cn, kd)
                                     val stamp = System.currentTimeMillis()
                                     val a = Gallery.saveBitmap(context, l, "DualWallpaper_${stamp}_light")
                                     val b = Gallery.saveBitmap(context, d, "DualWallpaper_${stamp}_dark")
@@ -483,6 +535,7 @@ fun GeneratorScreen(onBack: () -> Unit) {
                         val st = style
                         val sd = seed
                         val cn = shownCount
+                        val kd = kinds
                         val existing = favId
                         scope.launch {
                             busy = true
@@ -494,8 +547,8 @@ fun GeneratorScreen(onBack: () -> Unit) {
                             } else {
                                 val id = withContext(Dispatchers.IO) {
                                     try {
-                                        val l = Generator.generate(screenW, screenH, h, s, st, sd, false, cn)
-                                        val d = Generator.generate(screenW, screenH, h, s, st, sd, true, cn)
+                                        val l = Generator.generate(screenW, screenH, h, s, st, sd, false, cn, kd)
+                                        val d = Generator.generate(screenW, screenH, h, s, st, sd, true, cn, kd)
                                         val newId = Library.add(context, l, d)
                                         l.recycle()
                                         d.recycle()
@@ -532,22 +585,56 @@ fun GeneratorScreen(onBack: () -> Unit) {
 private fun styleLabel(style: GenStyle?): Int = when (style) {
     null -> R.string.style_random
     GenStyle.BLOBS -> R.string.style_blobs
-    GenStyle.WAVES -> R.string.style_waves
     GenStyle.RINGS -> R.string.style_rings
     GenStyle.SHAPES -> R.string.style_shapes
     GenStyle.BANDS -> R.string.style_bands
     GenStyle.MOSAIC -> R.string.style_mosaic
-    GenStyle.NESTED -> R.string.style_nested
-    GenStyle.CONFETTI -> R.string.style_confetti
     GenStyle.ORGANIC -> R.string.style_organic
-    GenStyle.PETALS -> R.string.style_petals
     GenStyle.AURORA -> R.string.style_aurora
     GenStyle.TILES -> R.string.style_tiles
     GenStyle.CONTOUR -> R.string.style_contour
     GenStyle.PASTEL -> R.string.style_pastel
     GenStyle.GRAIN -> R.string.style_grain
     GenStyle.EDGE -> R.string.style_edge
-    GenStyle.CARDS -> R.string.style_cards
+    GenStyle.DISCS -> R.string.style_discs
+    GenStyle.GLASS -> R.string.style_glass
+    GenStyle.RIBBONS -> R.string.style_ribbons
+    GenStyle.SUN -> R.string.style_sun
+}
+
+/** Tile that shows one Material-style shape and toggles it on / off. */
+@Composable
+private fun ShapeTile(kind: ShapeKind, selected: Boolean, onClick: () -> Unit) {
+    val fill = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+    else MaterialTheme.colorScheme.onSurfaceVariant
+    val bg = if (selected) MaterialTheme.colorScheme.primaryContainer
+    else MaterialTheme.colorScheme.surfaceVariant
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(bg)
+            .then(
+                if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
+                else Modifier
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(34.dp)) {
+            val r = size.minDimension * 0.42f
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            paint.color = fill.toArgb()
+            paint.pathEffect = Shapes.effect(kind, r)
+            drawIntoCanvas { canvas ->
+                val nc = canvas.nativeCanvas
+                nc.save()
+                nc.translate(size.width / 2f, size.height / 2f)
+                nc.drawPath(Shapes.path(kind, r), paint)
+                nc.restore()
+            }
+        }
+    }
 }
 
 @Composable
