@@ -33,6 +33,28 @@ object Store {
         prefs(context).edit().putString(KEY_LAST_APPLIED, mode?.key).apply()
     }
 
+    /** Last used generator settings (kept so they are included in backups). style "" = random. */
+    class GenSettings(val hue: Float, val sat: Float, val style: String, val density: Float)
+
+    fun loadGen(context: Context): GenSettings {
+        val p = prefs(context)
+        return GenSettings(
+            p.getFloat("gen_hue", 200f),
+            p.getFloat("gen_sat", 0.65f),
+            p.getString("gen_style", "") ?: "",
+            p.getFloat("gen_density", 0.5f)
+        )
+    }
+
+    fun saveGen(context: Context, hue: Float, sat: Float, style: String, density: Float) {
+        prefs(context).edit()
+            .putFloat("gen_hue", hue)
+            .putFloat("gen_sat", sat)
+            .putString("gen_style", style)
+            .putFloat("gen_density", density)
+            .apply()
+    }
+
     fun currentMode(config: Configuration): Mode =
         if ((config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES) {
             Mode.DARK

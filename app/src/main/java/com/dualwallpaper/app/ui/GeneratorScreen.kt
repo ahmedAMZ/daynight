@@ -3,8 +3,8 @@ package com.dualwallpaper.app.ui
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,8 +27,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,9 +61,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import com.dualwallpaper.app.Applier
+import com.dualwallpaper.app.Gallery
 import com.dualwallpaper.app.GenStyle
 import com.dualwallpaper.app.Generator
 import com.dualwallpaper.app.Images
+import com.dualwallpaper.app.Library
 import com.dualwallpaper.app.Mode
 import com.dualwallpaper.app.R
 import com.dualwallpaper.app.Store
@@ -78,6 +82,9 @@ private val presetHues = listOf(355f, 25f, 48f, 130f, 175f, 205f, 255f, 285f, 32
 private fun hslColor(h: Float, s: Float, l: Float): Color =
     Color(ColorUtils.HSLToColor(floatArrayOf(h, s, l)))
 
+private fun styleFromName(name: String): GenStyle? =
+    GenStyle.values().firstOrNull { it.name == name }
+
 @Composable
 fun GeneratorScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -87,13 +94,17 @@ fun GeneratorScreen(onBack: () -> Unit) {
     val previewW = 360
     val previewH = (previewW.toLong() * screenH / screenW).toInt()
 
-    var hue by remember { mutableFloatStateOf(200f) }
-    var sat by remember { mutableFloatStateOf(0.65f) }
-    var style by remember { mutableStateOf<GenStyle?>(null) }
+    val saved = remember { Store.loadGen(context) }
+    var hue by remember { mutableFloatStateOf(saved.hue) }
+    var sat by remember { mutableFloatStateOf(saved.sat) }
+    var density by remember { mutableFloatStateOf(saved.density) }
+    var style by remember { mutableStateOf(styleFromName(saved.style)) }
     var seed by remember { mutableLongStateOf(System.nanoTime()) }
     var light by remember { mutableStateOf<Bitmap?>(null) }
     var dark by remember { mutableStateOf<Bitmap?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var favKey by remember { mutableStateOf<String?>(null) }
+    var favId by remember { mutableStateOf<String?>(null) }
 
     val swatches = remember {
         val sysColor = ContextCompat.getColor(context, android.R.color.system_accent1_600)
@@ -109,19 +120,26 @@ fun GeneratorScreen(onBack: () -> Unit) {
     }
 
     // Regenerate the preview whenever an input changes (slider moves are debounced).
-    LaunchedEffect(hue, sat, style, seed) {
+    LaunchedEffect(hue, sat, style, seed, density) {
         delay(120)
         val pair = withContext(Dispatchers.Default) {
             Pair(
-                Generator.generate(previewW, previewH, hue, sat, style, seed, false),
-                Generator.generate(previewW, previewH, hue, sat, style, seed, true)
+                Generator.generate(previewW, previewH, hue, sat, style, seed, false, density),
+                Generator.generate(previewW, previewH, hue, sat, style, seed, true, density)
             )
         }
         light = pair.first
         dark = pair.second
+        Store.saveGen(context, hue, sat, style?.name ?: "", density)
     }
 
     val seedColor = hslColor(hue, sat, 0.5f)
+    val currentKey = "$hue|$sat|${style?.name}|$seed|$density"
+    val isFavorite = favKey == currentKey
+
+    fun toast(resId: Int) {
+        Toast.makeText(context, resId, Toast.LENGTH_SHORT).show()
+    }
 
     Column(
         modifier = Modifier
@@ -147,13 +165,22 @@ fun GeneratorScreen(onBack: () -> Unit) {
 
         Spacer(Modifier.height(12.dp))
 
-        // Previews: light + dark side by side
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            PreviewCard(label = stringResource(R.string.light), bitmap = light, modifier = Modifier.weight(1f), ratio = screenW.toFloat() / screenH)
-            PreviewCard(label = stringResource(R.string.dark), bitmap = dark, modifier = Modifier.weight(1f), ratio = screenW.toFloat() / screenH)
+            PreviewCard(
+                label = stringResource(R.string.light),
+                bitmap = light,
+                ratio = screenW.toFloat() / screenH,
+                modifier = Modifier.weight(1f)
+            )
+            PreviewCard(
+                label = stringResource(R.string.dark),
+                bitmap = dark,
+                ratio = screenW.toFloat() / screenH,
+                modifier = Modifier.weight(1f)
+            )
         }
 
         Spacer(Modifier.height(20.dp))
@@ -195,8 +222,14 @@ fun GeneratorScreen(onBack: () -> Unit) {
             valueRange = 0.3f..1f,
             colors = SliderDefaults.colors(thumbColor = seedColor, activeTrackColor = seedColor)
         )
+        Text(stringResource(R.string.gen_density), style = MaterialTheme.typography.labelLarge)
+        Slider(
+            value = density,
+            onValueChange = { density = it },
+            valueRange = 0f..1f
+        )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(4.dp))
 
         Text(stringResource(R.string.gen_style), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
@@ -232,12 +265,13 @@ fun GeneratorScreen(onBack: () -> Unit) {
                     val s = sat
                     val st = style
                     val sd = seed
+                    val dn = density
                     scope.launch {
                         busy = true
                         val ok = withContext(Dispatchers.IO) {
                             try {
-                                val l = Generator.generate(screenW, screenH, h, s, st, sd, false)
-                                val d = Generator.generate(screenW, screenH, h, s, st, sd, true)
+                                val l = Generator.generate(screenW, screenH, h, s, st, sd, false, dn)
+                                val d = Generator.generate(screenW, screenH, h, s, st, sd, true, dn)
                                 val savedLight = Store.saveBitmap(context, Mode.LIGHT, l)
                                 val savedDark = Store.saveBitmap(context, Mode.DARK, d)
                                 l.recycle()
@@ -249,11 +283,7 @@ fun GeneratorScreen(onBack: () -> Unit) {
                             }
                         }
                         busy = false
-                        Toast.makeText(
-                            context,
-                            if (ok) R.string.gen_applied else R.string.gen_failed,
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        toast(if (ok) R.string.gen_applied else R.string.gen_failed)
                         if (ok && !Store.isEnabled(context)) {
                             Toast.makeText(context, R.string.gen_applied_off_hint, Toast.LENGTH_LONG).show()
                         }
@@ -261,6 +291,98 @@ fun GeneratorScreen(onBack: () -> Unit) {
                 }
             ) {
                 Text(stringResource(R.string.gen_use))
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // Save to device + heart (save inside the app)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            FilledTonalButton(
+                enabled = !busy,
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    val h = hue
+                    val s = sat
+                    val st = style
+                    val sd = seed
+                    val dn = density
+                    scope.launch {
+                        busy = true
+                        val ok = withContext(Dispatchers.IO) {
+                            try {
+                                val l = Generator.generate(screenW, screenH, h, s, st, sd, false, dn)
+                                val d = Generator.generate(screenW, screenH, h, s, st, sd, true, dn)
+                                val stamp = System.currentTimeMillis()
+                                val a = Gallery.saveBitmap(context, l, "DualWallpaper_${stamp}_light")
+                                val b = Gallery.saveBitmap(context, d, "DualWallpaper_${stamp}_dark")
+                                l.recycle()
+                                d.recycle()
+                                a && b
+                            } catch (e: Throwable) {
+                                false
+                            }
+                        }
+                        busy = false
+                        toast(if (ok) R.string.gen_saved_device else R.string.gen_save_failed)
+                    }
+                }
+            ) {
+                Text(stringResource(R.string.gen_save_device))
+            }
+            IconButton(
+                enabled = !busy,
+                onClick = {
+                    val key = currentKey
+                    val h = hue
+                    val s = sat
+                    val st = style
+                    val sd = seed
+                    val dn = density
+                    val existing = favId
+                    scope.launch {
+                        busy = true
+                        if (favKey == key && existing != null) {
+                            withContext(Dispatchers.IO) { Library.delete(context, existing) }
+                            favKey = null
+                            favId = null
+                            toast(R.string.fav_removed)
+                        } else {
+                            val id = withContext(Dispatchers.IO) {
+                                try {
+                                    val l = Generator.generate(screenW, screenH, h, s, st, sd, false, dn)
+                                    val d = Generator.generate(screenW, screenH, h, s, st, sd, true, dn)
+                                    val newId = Library.add(context, l, d)
+                                    l.recycle()
+                                    d.recycle()
+                                    newId
+                                } catch (e: Throwable) {
+                                    null
+                                }
+                            }
+                            if (id != null) {
+                                favKey = key
+                                favId = id
+                                toast(R.string.fav_saved)
+                            } else {
+                                toast(R.string.gen_save_failed)
+                            }
+                        }
+                        busy = false
+                    }
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Favorite,
+                    contentDescription = stringResource(R.string.gen_favorite),
+                    tint = if (isFavorite) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(30.dp)
+                )
             }
         }
 
@@ -275,6 +397,9 @@ private fun styleLabel(style: GenStyle?): Int = when (style) {
     GenStyle.RINGS -> R.string.style_rings
     GenStyle.SHAPES -> R.string.style_shapes
     GenStyle.BANDS -> R.string.style_bands
+    GenStyle.MOSAIC -> R.string.style_mosaic
+    GenStyle.NESTED -> R.string.style_nested
+    GenStyle.CONFETTI -> R.string.style_confetti
 }
 
 @Composable

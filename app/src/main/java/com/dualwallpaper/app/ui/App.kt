@@ -11,12 +11,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 
-private enum class Screen { MAIN, GENERATOR }
+private enum class Screen { MAIN, GENERATOR, LIBRARY }
 
 @Composable
 fun App() {
     var screen by remember { mutableStateOf(Screen.MAIN) }
-    if (screen == Screen.GENERATOR) {
+    if (screen != Screen.MAIN) {
         BackHandler { screen = Screen.MAIN }
     }
     Surface(
@@ -24,8 +24,12 @@ fun App() {
         color = MaterialTheme.colorScheme.background
     ) {
         when (screen) {
-            Screen.MAIN -> MainScreen(onOpenGenerator = { screen = Screen.GENERATOR })
+            Screen.MAIN -> MainScreen(
+                onOpenGenerator = { screen = Screen.GENERATOR },
+                onOpenLibrary = { screen = Screen.LIBRARY }
+            )
             Screen.GENERATOR -> GeneratorScreen(onBack = { screen = Screen.MAIN })
+            Screen.LIBRARY -> LibraryScreen(onBack = { screen = Screen.MAIN })
         }
     }
 }

@@ -4,6 +4,9 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,6 +39,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -61,6 +65,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.dualwallpaper.app.Applier
+import com.dualwallpaper.app.Backup
 import com.dualwallpaper.app.BuildConfig
 import com.dualwallpaper.app.Mode
 import com.dualwallpaper.app.R
@@ -71,7 +76,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun MainScreen(onOpenGenerator: () -> Unit) {
+fun MainScreen(onOpenGenerator: () -> Unit, onOpenLibrary: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -79,6 +84,7 @@ fun MainScreen(onOpenGenerator: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var revision by remember { mutableIntStateOf(0) }
     var showAbout by remember { mutableStateOf(false) }
+    var showBackup by remember { mutableStateOf(false) }
     var pickFor by remember { mutableStateOf(Mode.LIGHT) }
 
     val deviceDark = isSystemInDarkTheme()
@@ -129,6 +135,42 @@ fun MainScreen(onOpenGenerator: () -> Unit) {
                 Toast.makeText(
                     context,
                     if (saved) R.string.wallpaper_saved else R.string.save_failed,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    val backupCreator = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { Backup.create(context, uri) }
+                Toast.makeText(
+                    context,
+                    if (ok) R.string.backup_done else R.string.backup_failed,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    val backupRestorer = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { Backup.restore(context, uri) }
+                if (ok) {
+                    enabled = Store.isEnabled(context)
+                    Store.setLastApplied(context, null)
+                    if (enabled) ThemeWatcherService.start(context) else ThemeWatcherService.stop(context)
+                    revision++
+                }
+                Toast.makeText(
+                    context,
+                    if (ok) R.string.restore_done else R.string.restore_failed,
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -280,6 +322,26 @@ fun MainScreen(onOpenGenerator: () -> Unit) {
 
         Spacer(Modifier.height(20.dp))
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OutlinedButton(
+                onClick = onOpenLibrary,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(stringResource(R.string.library))
+            }
+            OutlinedButton(
+                onClick = { showBackup = true },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(stringResource(R.string.backup))
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+
         // Trigger info card
         Surface(
             shape = RoundedCornerShape(28.dp),
@@ -315,6 +377,44 @@ fun MainScreen(onOpenGenerator: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
+        )
+    }
+
+    if (showBackup) {
+        AlertDialog(
+            onDismissRequest = { showBackup = false },
+            confirmButton = {
+                TextButton(onClick = { showBackup = false }) {
+                    Text(stringResource(R.string.close))
+                }
+            },
+            title = { Text(stringResource(R.string.backup_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.backup_body))
+                    Spacer(Modifier.height(16.dp))
+                    FilledTonalButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            showBackup = false
+                            val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                            backupCreator.launch("DualWallpaper_backup_$stamp.zip")
+                        }
+                    ) {
+                        Text(stringResource(R.string.backup_create))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            showBackup = false
+                            backupRestorer.launch(arrayOf("*/*"))
+                        }
+                    ) {
+                        Text(stringResource(R.string.backup_restore))
+                    }
+                }
+            }
         )
     }
 
