@@ -37,8 +37,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -83,14 +81,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun MainScreen(onOpenGenerator: () -> Unit, onOpenLibrary: () -> Unit) {
+fun MainScreen(onOpenGenerator: () -> Unit, onOpenLibrary: () -> Unit, onOpenAbout: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var enabled by remember { mutableStateOf(Store.isEnabled(context)) }
     var tab by remember { mutableIntStateOf(0) }
     var revision by remember { mutableIntStateOf(0) }
-    var showAbout by remember { mutableStateOf(false) }
     var showBackup by remember { mutableStateOf(false) }
     var pickFor by remember { mutableStateOf(Mode.LIGHT) }
 
@@ -213,12 +210,6 @@ fun MainScreen(onOpenGenerator: () -> Unit, onOpenLibrary: () -> Unit) {
                     enabled = enabled,
                     onClick = { if (enabled) setEnabled(false) else requestEnable() }
                 )
-                IconButton(onClick = { showAbout = true }) {
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = stringResource(R.string.about_title)
-                    )
-                }
             }
         }
 
@@ -358,13 +349,45 @@ fun MainScreen(onOpenGenerator: () -> Unit, onOpenLibrary: () -> Unit) {
 
         Spacer(Modifier.height(16.dp))
 
+        FilledTonalButton(
+            onClick = onOpenAbout,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.about_changes))
+        }
+
+        Spacer(Modifier.height(20.dp))
+
         Text(
             text = stringResource(R.string.app_name) + "  v" + BuildConfig.VERSION_NAME,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = stringResource(R.string.made_by),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
+        Text(
+            text = stringResource(R.string.author_name),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            text = stringResource(R.string.made_in_egypt),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(12.dp))
     }
 
     if (showBackup) {
@@ -400,29 +423,6 @@ fun MainScreen(onOpenGenerator: () -> Unit, onOpenLibrary: () -> Unit) {
                     ) {
                         Text(stringResource(R.string.backup_restore))
                     }
-                }
-            }
-        )
-    }
-
-    if (showAbout) {
-        AlertDialog(
-            onDismissRequest = { showAbout = false },
-            confirmButton = {
-                TextButton(onClick = { showAbout = false }) {
-                    Text(stringResource(R.string.close))
-                }
-            },
-            title = { Text(stringResource(R.string.about_title)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.about_body))
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.version_format, BuildConfig.VERSION_NAME),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
                 }
             }
         )
@@ -480,12 +480,12 @@ private fun PowerPill(enabled: Boolean, onClick: () -> Unit) {
             .clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 22.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Canvas(modifier = Modifier.size(22.dp)) {
-                val stroke = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
-                val inset = 2.dp.toPx()
+            Canvas(modifier = Modifier.size(16.dp)) {
+                val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                val inset = 1.5.dp.toPx()
                 drawArc(
                     color = content,
                     startAngle = -55f,
@@ -499,14 +499,14 @@ private fun PowerPill(enabled: Boolean, onClick: () -> Unit) {
                     color = content,
                     start = Offset(this.size.width / 2f, 1.dp.toPx()),
                     end = Offset(this.size.width / 2f, this.size.height * 0.46f),
-                    strokeWidth = 2.4.dp.toPx(),
+                    strokeWidth = 2.dp.toPx(),
                     cap = StrokeCap.Round
                 )
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
                 text = stringResource(if (enabled) R.string.on else R.string.off),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = content
             )

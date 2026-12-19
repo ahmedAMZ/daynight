@@ -20,6 +20,7 @@ import java.util.TimeZone
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -73,6 +74,14 @@ object SkyMath {
         return Pair(rise, set)
     }
 
+    const val SYNODIC = 29.530588853
+
+    /** Age of the moon in days since the last new moon (0 = new moon, about 14.8 = full moon). */
+    fun moonAge(millis: Long): Double {
+        val jd = millis / 86400000.0 + 2440587.5
+        return mod(jd - 2451550.1, SYNODIC)
+    }
+
     fun dayStart(millis: Long): Long {
         val cal = Calendar.getInstance()
         cal.timeInMillis = millis
@@ -115,7 +124,18 @@ object SkyStore {
         prefs(context).edit()
             .putFloat("sky_lat", lat.toFloat())
             .putFloat("sky_lon", lon.toFloat())
+            .putLong("sky_loc_time", System.currentTimeMillis())
             .apply()
+    }
+
+    /** Updates the location silently when it is older than [maxAgeMs] and permission is granted. */
+    fun refreshIfStale(context: Context, maxAgeMs: Long, onDone: (Boolean) -> Unit = {}) {
+        val last = prefs(context).getLong("sky_loc_time", 0L)
+        if (!hasLocationPermission(context) || System.currentTimeMillis() - last < maxAgeMs) {
+            onDone(false)
+            return
+        }
+        updateLocation(context, onDone)
     }
 
     fun clearLocation(context: Context) {
@@ -241,13 +261,13 @@ class SkyRenderer(private val preset: Int) {
         else -> 0.50f
     }
 
-    fun render(width: Int, height: Int, sun: SunPos, seconds: Float): Bitmap {
+    fun render(width: Int, height: Int, sun: SunPos, millis: Long, lat: Double): Bitmap {
         val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        draw(Canvas(bmp), width.toFloat(), height.toFloat(), sun, seconds)
+        draw(Canvas(bmp), width.toFloat(), height.toFloat(), sun, millis, lat)
         return bmp
     }
 
-    fun draw(c: Canvas, w: Float, h: Float, sun: SunPos, seconds: Float) {
+    fun draw(c: Canvas, w: Float, h: Float, sun: SunPos, millis: Long, lat: Double) {
         val col = colorsFor(sun)
         val hy = horizonFraction() * h
         val elRad = Math.toRadians(sun.elevation)
@@ -280,29 +300,54 @@ class SkyRenderer(private val preset: Int) {
         if (nightAmount > 0.01f) {
             val unit = w / 540f
             for (s in stars) {
-                val twinkle = 0.55f + 0.45f * sin(seconds * s.speed + s.phase)
+                val twinkle = 0.6f + 0.4f * sin(s.phase)
                 val a = (nightAmount * twinkle * 255f).toInt().coerceIn(0, 255)
                 paint.color = ColorUtils.setAlphaComponent(0xFFFFFFFF.toInt(), a)
                 c.drawCircle(s.x * w, s.y * hy * 0.85f, s.size * unit * 1.6f, paint)
             }
         }
 
-        // moon (opposite the sun)
+        val ringUnit = w / 540f
+        val twoPi = (2.0 * PI).toFloat()
+
+        // moon (opposite the sun) with its real phase for today's date
         val moonAlpha = ((-sun.elevation.toFloat() - 3f) / 10f).coerceIn(0f, 1f)
         if (moonAlpha > 0.01f) {
             val r = w * 0.055f
+            val f = (SkyMath.moonAge(millis) / SkyMath.SYNODIC).toFloat()
+            val phaseCos = cos(twoPi * f)
+            val illum = (1f - phaseCos) / 2f
+            val moonLight = 0xFFF4F1E4.toInt()
+            val ring = 0xFFDDE6FF.toInt()
             paint.shader = RadialGradient(
                 moonX, moonY, r * 4f,
-                ColorUtils.setAlphaComponent(0xFFDDE6FF.toInt(), (70 * moonAlpha).toInt()),
-                ColorUtils.setAlphaComponent(0xFFDDE6FF.toInt(), 0), Shader.TileMode.CLAMP
+                ColorUtils.setAlphaComponent(ring, ((20 + 60 * illum) * moonAlpha).toInt().coerceIn(0, 255)),
+                ColorUtils.setAlphaComponent(ring, 0), Shader.TileMode.CLAMP
             )
             c.drawCircle(moonX, moonY, r * 4f, paint)
             paint.shader = null
-            paint.color = ColorUtils.setAlphaComponent(0xFFF4F1E4.toInt(), (255 * moonAlpha).toInt())
+            // dark side of the disc (faint earthshine), so a new moon is still hinted
+            paint.color = ColorUtils.setAlphaComponent(0xFF8C93AD.toInt(), (70 * moonAlpha).toInt())
             c.drawCircle(moonX, moonY, r, paint)
-            paint.color = ColorUtils.setAlphaComponent(0xFFD3D4CC.toInt(), (120 * moonAlpha).toInt())
-            c.drawCircle(moonX - r * 0.3f, moonY - r * 0.2f, r * 0.22f, paint)
-            c.drawCircle(moonX + r * 0.35f, moonY + r * 0.3f, r * 0.15f, paint)
+            // lit part: limb arc + terminator arc
+            val side = (if (f < 0.5f) 1f else -1f) * (if (lat >= 0) 1f else -1f)
+            val steps = 40
+            path.reset()
+            for (i in 0..steps) {
+                val a = (-PI / 2 + PI * i / steps).toFloat()
+                val x = moonX + side * r * cos(a)
+                val y = moonY + r * sin(a)
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            for (i in steps downTo 0) {
+                val a = (-PI / 2 + PI * i / steps).toFloat()
+                path.lineTo(moonX + side * phaseCos * r * cos(a), moonY + r * sin(a))
+            }
+            path.close()
+            paint.color = ColorUtils.setAlphaComponent(moonLight, (255 * moonAlpha).toInt())
+            c.drawPath(path, paint)
+            // thin glowing rings, softer when the moon is thin
+            glowRings(c, moonX, moonY, r, ring, moonAlpha * (0.25f + 0.75f * illum), ringUnit)
         }
 
         // sun disc
@@ -320,14 +365,37 @@ class SkyRenderer(private val preset: Int) {
             paint.shader = null
             paint.color = ColorUtils.setAlphaComponent(sunColor, (255 * sunVisible).toInt())
             c.drawCircle(sunX, sunY, r, paint)
+            glowRings(c, sunX, sunY, r, sunColor, sunVisible, ringUnit)
         }
 
         when (preset) {
             0 -> horizonScene(c, w, h, hy, col)
             1 -> hillsScene(c, w, h, hy, col)
-            2 -> oceanScene(c, w, h, hy, col, sunX, sunVisible, moonX, moonAlpha, seconds)
+            2 -> oceanScene(c, w, h, hy, col, sunX, sunVisible, moonX, moonAlpha)
             else -> abstractScene(c, w, h, col, sunX, sunY, nightAmount)
         }
+    }
+
+    /** Three thin, small, softly glowing rings around the sun or the moon (static). */
+    private fun glowRings(c: Canvas, x: Float, y: Float, r: Float, color: Int, amount: Float, unit: Float) {
+        if (amount <= 0.01f) return
+        val saved = paint.style
+        paint.style = Paint.Style.STROKE
+        paint.shader = null
+        val radii = floatArrayOf(1.65f, 2.25f, 2.95f)
+        val alphas = floatArrayOf(110f, 80f, 55f)
+        for (k in 0..2) {
+            val rr = r * radii[k]
+            // soft glow
+            paint.strokeWidth = 5f * unit
+            paint.color = ColorUtils.setAlphaComponent(color, (alphas[k] * 0.35f * amount).toInt().coerceIn(0, 255))
+            c.drawCircle(x, y, rr, paint)
+            // crisp hairline
+            paint.strokeWidth = max(1f, 1.1f * unit)
+            paint.color = ColorUtils.setAlphaComponent(color, (alphas[k] * amount).toInt().coerceIn(0, 255))
+            c.drawCircle(x, y, rr, paint)
+        }
+        paint.style = saved
     }
 
     private fun horizonScene(c: Canvas, w: Float, h: Float, hy: Float, col: SkyColors) {
@@ -376,7 +444,7 @@ class SkyRenderer(private val preset: Int) {
 
     private fun oceanScene(
         c: Canvas, w: Float, h: Float, hy: Float, col: SkyColors,
-        sunX: Float, sunVisible: Float, moonX: Float, moonAlpha: Float, seconds: Float
+        sunX: Float, sunVisible: Float, moonX: Float, moonAlpha: Float
     ) {
         val top = ColorUtils.blendARGB(col.horizon, col.sea, 0.45f)
         paint.shader = LinearGradient(
@@ -394,7 +462,7 @@ class SkyRenderer(private val preset: Int) {
             var i = 0
             while (y < h) {
                 val k = (y - hy) / (h - hy)
-                val half = w * (0.02f + 0.16f * k) * (0.6f + 0.4f * sin(seconds * 0.4f + i * 1.7f))
+                val half = w * (0.02f + 0.16f * k) * (0.6f + 0.4f * sin(i * 1.7f))
                 val a = (200f * lightA * (1f - k)).toInt().coerceIn(0, 255)
                 paint.color = ColorUtils.setAlphaComponent(lightColor, a)
                 c.drawRoundRect(lightX - half, y, lightX + half, y + h * 0.004f + k * h * 0.004f, 6f, 6f, paint)
@@ -415,7 +483,7 @@ class SkyRenderer(private val preset: Int) {
             var x = -w * 0.05f
             path.moveTo(x, y)
             while (x < w * 1.05f) {
-                val wave = h * 0.004f * (1f + k) * sin(x / w * 18f + row * 1.3f + seconds * 0.3f)
+                val wave = h * 0.004f * (1f + k) * sin(x / w * 18f + row * 1.3f)
                 path.lineTo(x, y + wave)
                 x += w / 40f
             }

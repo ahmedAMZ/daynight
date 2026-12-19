@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">DualWallpaper</string>
+    <string name="app_name">AZ walls</string>
     <string name="on">تشغيل</string>
     <string name="off">إيقاف</string>
     <string name="light">نهاري</string>
@@ -16,12 +16,12 @@
     <string name="wallpaper_saved">تم حفظ الخلفية</string>
     <string name="save_failed">تعذّر حفظ الصورة</string>
     <string name="about_title">عن التطبيق</string>
-    <string name="about_body">يبدّل DualWallpaper خلفية شاشة القفل والشاشة الرئيسية تلقائياً عند تغيّر ثيم الجهاز بين النهاري والليلي.\n\nلا يستخدم Wake Lock ولا منبهات، فلا يؤثر على وضع Deep Sleep.\n\nنصيحة: من أي تطبيق معرض اختر مشاركة (أو تعيين كـ) ثم DualWallpaper لاستخدام الصورة كخلفية نهارية أو ليلية.</string>
+    <string name="about_body">يبدّل AZ walls خلفية شاشة القفل والشاشة الرئيسية تلقائياً عند تغيّر ثيم الجهاز بين النهاري والليلي.\n\nلا يستخدم Wake Lock ولا منبهات، فلا يؤثر على وضع Deep Sleep.\n\nنصيحة: من أي تطبيق معرض اختر مشاركة (أو تعيين كـ) ثم AZ walls لاستخدام الصورة كخلفية نهارية أو ليلية.</string>
     <string name="version_format">الإصدار %1$s</string>
     <string name="close">إغلاق</string>
     <string name="back">رجوع</string>
     <string name="notif_channel">مراقبة الثيم</string>
-    <string name="notif_title">DualWallpaper يعمل</string>
+    <string name="notif_title">AZ walls يعمل</string>
     <string name="notif_text">تبديل الخلفية مع ثيم الجهاز</string>
     <string name="generator_title">توليد خلفيات</string>
     <string name="gen_color">اللون</string>
@@ -43,7 +43,7 @@
     <string name="tab_shapes">الأشكال</string>
     <string name="gen_prev">الخلفية السابقة</string>
     <string name="gen_next">الخلفية التالية</string>
-    <string name="style_organic">عضوية</string>
+    <string name="style_organic">أشكال حرة</string>
     <string name="style_aurora">شفق</string>
     <string name="style_tiles">بلاطات</string>
     <string name="style_contour">كنتور</string>
@@ -79,7 +79,7 @@
     <string name="style_dots">نقاط</string>
     <string name="style_flow">خيوط</string>
     <string name="style_pills">كبسولات</string>
-    <string name="import_label">DualWallpaper (نهاري / ليلي)</string>
+    <string name="import_label">AZ walls (نهاري / ليلي)</string>
     <string name="import_title">تعيين كخلفية</string>
     <string name="import_light">خلفية النهار</string>
     <string name="import_dark">خلفية الليل</string>
@@ -87,7 +87,7 @@
     <string name="import_failed">تعذّر فتح الصورة</string>
     <string name="cancel">إلغاء</string>
     <string name="live">حيّة</string>
-    <string name="live_service_label">السماء (DualWallpaper)</string>
+    <string name="live_service_label">السماء (AZ walls)</string>
     <string name="live_hint">خلفية حيّة تتغير ألوانها مع الشمس حسب موقعك: شروق ونهار وغروب وليل بنجوم صغيرة. ترسم فقط أثناء تشغيل الشاشة.</string>
     <string name="live_time">وقت المعاينة: %1$s</string>
     <string name="live_now">الآن</string>
@@ -109,4 +109,17 @@
     <string name="live_location_failed">تعذّر الحصول على الموقع</string>
     <string name="live_sun_times">الشروق %1$s  ·  الغروب %2$s</string>
     <string name="live_no_sun">لا تشرق الشمس ولا تغرب اليوم هنا</string>
+    <string name="about_changes">حول التطبيق والتغييرات</string>
+    <string name="changes_title">سجل التغييرات</string>
+    <string name="made_by">من تصميم وتطوير</string>
+    <string name="author_name">Ahmed Abd El-Aziz</string>
+    <string name="made_in_egypt">Made in Egypt 🇪🇬❤️</string>
+    <string name="style_benzene">حلقات البنزين</string>
+    <string name="style_labware">أدوات المعمل</string>
+    <string name="style_crystal">بلورات غير عضوية</string>
+    <string name="style_molecule">مركبات عضوية</string>
+    <string name="color_custom">لون مخصص</string>
+    <string name="color_hex">كود Hex</string>
+    <string name="color_apply">تطبيق</string>
+    <string name="color_cancel">إلغاء</string>
 </resources>

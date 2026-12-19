@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.0
+- The app is now called AZ walls.
+- Live wallpaper: the sun and moon no longer animate. Thin, small, softly glowing rings now surround them, in the color of the sun or the moon.
+- Live wallpaper: the moon shows the real phase of the month (new moon, crescent, quarter, gibbous, full).
+- Live wallpaper: the location is requested once and then updated automatically. The location card and the sunrise / sunset times were removed.
+- The On / Off pill is smaller.
+- Generator: custom color button (color wheel, hue, saturation or hex code).
+- Generator: Contour uses the same tone ramp and shapes as the old Arches style.
+- Generator: removed Ribbons, Arches, Discs, Rings, Bands, Grain and Dots.
+- Generator: 4 chemistry inspired styles: Benzene rings, Lab glassware, Inorganic crystals, Organic compounds.
+- About moved to the bottom of the main screen and now includes the change log (kept in Changelog.kt: add an entry for every release).
+
 ## 1.5.1
 - The On / Off switch is now a compact pill with a power icon in the top bar.
 

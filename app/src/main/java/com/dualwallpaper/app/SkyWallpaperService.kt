@@ -2,14 +2,13 @@ package com.dualwallpaper.app
 
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 
 /**
  * Live wallpaper: the sky follows the sun at the saved location.
- * It draws only while visible: about 5 frames per second at night (twinkling stars) and
- * once a minute during the day. Nothing runs while the screen is off.
+ * Static scene (no animation): it redraws once a minute while visible so the sky, the moon
+ * phase and the location stay current. Nothing runs while the screen is off.
  */
 class SkyWallpaperService : WallpaperService() {
 
@@ -23,7 +22,6 @@ class SkyWallpaperService : WallpaperService() {
         private var height = 0
         private var lat = 30.0
         private var lon = 31.0
-        private val startTime = SystemClock.elapsedRealtime()
         private val tick = Runnable { drawFrame() }
 
         private fun reload() {
@@ -45,6 +43,13 @@ class SkyWallpaperService : WallpaperService() {
             if (visible) {
                 reload()
                 drawFrame()
+                // keep the saved location fresh (silent, only when permission was granted)
+                SkyStore.refreshIfStale(applicationContext, 3L * 3_600_000L) { ok ->
+                    if (ok) {
+                        reload()
+                        drawFrame()
+                    }
+                }
             }
         }
 
@@ -71,7 +76,7 @@ class SkyWallpaperService : WallpaperService() {
             handler.removeCallbacks(tick)
             if (!visible || width <= 0 || height <= 0) return
             val sun = SkyMath.sunPosition(System.currentTimeMillis(), lat, lon)
-            val seconds = (SystemClock.elapsedRealtime() - startTime) / 1000f
+            val now = System.currentTimeMillis()
             val holder = surfaceHolder
             val canvas = try {
                 holder.lockCanvas()
@@ -80,7 +85,7 @@ class SkyWallpaperService : WallpaperService() {
             }
             if (canvas != null) {
                 try {
-                    renderer.draw(canvas, width.toFloat(), height.toFloat(), sun, seconds)
+                    renderer.draw(canvas, width.toFloat(), height.toFloat(), sun, now, lat)
                 } finally {
                     try {
                         holder.unlockCanvasAndPost(canvas)
@@ -89,8 +94,7 @@ class SkyWallpaperService : WallpaperService() {
                     }
                 }
             }
-            val delay = if (renderer.starAlpha(sun) > 0.01f) 200L else 60_000L
-            handler.postDelayed(tick, delay)
+            handler.postDelayed(tick, 60_000L)
         }
     }
 }

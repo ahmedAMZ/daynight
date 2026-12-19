@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,6 +70,9 @@ private val presetNames = listOf(
     R.string.live_horizon, R.string.live_hills, R.string.live_ocean, R.string.live_abstract
 )
 
+/** Ask for the location permission only once per app launch. */
+private var askedLocationThisLaunch = false
+
 private fun currentHour(): Float {
     val now = System.currentTimeMillis()
     return ((now - SkyMath.dayStart(now)) / 3_600_000f).coerceIn(0f, 23.99f)
@@ -93,7 +97,10 @@ fun LiveSection() {
     val activity = context as? ComponentActivity
     DisposableEffect(activity) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) active = SkyStore.isActive(context)
+            if (event == Lifecycle.Event.ON_RESUME) {
+                active = SkyStore.isActive(context)
+                SkyStore.refreshIfStale(context, 30L * 60_000L) { ok -> if (ok) locationRevision++ }
+            }
         }
         activity?.lifecycle?.addObserver(observer)
         onDispose { activity?.lifecycle?.removeObserver(observer) }
@@ -102,7 +109,6 @@ fun LiveSection() {
     val location = remember(locationRevision) { SkyStore.location(context) }
     val lat = location.first
     val lon = location.second
-    val hasLocation = remember(locationRevision) { SkyStore.hasLocation(context) }
 
     val dayStart = remember { SkyMath.dayStart(System.currentTimeMillis()) }
     val previewMillis = dayStart + (hour * 3_600_000f).toLong()
@@ -112,7 +118,7 @@ fun LiveSection() {
             val sun = SkyMath.sunPosition(previewMillis, lat, lon)
             val list = ArrayList<Bitmap>()
             for (i in 0 until SkyStore.PRESET_COUNT) {
-                list.add(SkyRenderer(i).render(120, 240, sun, 3f))
+                list.add(SkyRenderer(i).render(120, 240, sun, previewMillis, lat))
             }
             list
         }
@@ -120,7 +126,7 @@ fun LiveSection() {
     val bigPreview by produceState<Bitmap?>(null, hour, lat, lon, preset) {
         value = withContext(Dispatchers.Default) {
             val sun = SkyMath.sunPosition(previewMillis, lat, lon)
-            SkyRenderer(preset).render(360, 720, sun, 3f)
+            SkyRenderer(preset).render(360, 720, sun, previewMillis, lat)
         }
     }
 
@@ -128,30 +134,16 @@ fun LiveSection() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            SkyStore.updateLocation(context) { ok ->
-                if (ok) locationRevision++
-                Toast.makeText(
-                    context,
-                    if (ok) R.string.live_location_updated else R.string.live_location_failed,
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        } else {
-            Toast.makeText(context, R.string.live_location_failed, Toast.LENGTH_SHORT).show()
+            SkyStore.updateLocation(context) { ok -> if (ok) locationRevision++ }
         }
     }
 
-    fun updateLocation() {
+    // Location is requested once and then kept up to date automatically.
+    LaunchedEffect(Unit) {
         if (SkyStore.hasLocationPermission(context)) {
-            SkyStore.updateLocation(context) { ok ->
-                if (ok) locationRevision++
-                Toast.makeText(
-                    context,
-                    if (ok) R.string.live_location_updated else R.string.live_location_failed,
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        } else {
+            SkyStore.updateLocation(context) { ok -> if (ok) locationRevision++ }
+        } else if (!askedLocationThisLaunch) {
+            askedLocationThisLaunch = true
             permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
         }
     }
@@ -288,56 +280,7 @@ fun LiveSection() {
 
         Spacer(Modifier.height(16.dp))
 
-        // location + sun times
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
-                Text(
-                    text = stringResource(R.string.live_location),
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    text = if (hasLocation) {
-                        stringResource(
-                            R.string.live_location_saved,
-                            String.format(Locale.US, "%.2f°", lat),
-                            String.format(Locale.US, "%.2f°", lon)
-                        )
-                    } else {
-                        stringResource(R.string.live_location_approx)
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(6.dp))
-                val times = remember(lat, lon) { SkyMath.sunTimes(dayStart, lat, lon) }
-                val rise = times.first
-                val set = times.second
-                val timeFormat = remember { DateFormat.getTimeFormat(context) }
-                Text(
-                    text = if (rise != null && set != null) {
-                        stringResource(
-                            R.string.live_sun_times,
-                            timeFormat.format(Date(rise)),
-                            timeFormat.format(Date(set))
-                        )
-                    } else {
-                        stringResource(R.string.live_no_sun)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(12.dp))
-                FilledTonalButton(onClick = { updateLocation() }) {
-                    Text(stringResource(R.string.live_update_location))
-                }
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(8.dp))
 
         if (active) {
             Text(

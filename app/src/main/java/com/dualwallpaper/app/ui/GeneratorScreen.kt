@@ -33,7 +33,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -61,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -166,6 +169,7 @@ fun GeneratorScreen(onBack: () -> Unit) {
         mutableStateListOf(Params(saved.hue, saved.sat, initialStyle, initialSeed, initialCount, initialKinds))
     }
     var idx by remember { mutableIntStateOf(0) }
+    var showColorDialog by remember { mutableStateOf(false) }
 
     val swatches = remember {
         val sysColor = ContextCompat.getColor(context, android.R.color.system_accent1_600)
@@ -242,6 +246,19 @@ fun GeneratorScreen(onBack: () -> Unit) {
 
     val previewHeight: Dp = (LocalConfiguration.current.screenHeightDp * 0.27f).dp
     val ratio = screenW.toFloat() / screenH
+
+    if (showColorDialog) {
+        ColorPickerDialog(
+            initialHue = hue,
+            initialSat = sat,
+            onApply = { h, s ->
+                hue = h
+                sat = s
+                showColorDialog = false
+            },
+            onDismiss = { showColorDialog = false }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -348,6 +365,35 @@ fun GeneratorScreen(onBack: () -> Unit) {
                                     sat = sw.sat
                                 }
                         )
+                    }
+                    item {
+                        val isCustom = swatches.none { abs(it.hue - hue) < 1f }
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .then(
+                                    if (isCustom) Modifier.background(seedColor)
+                                    else Modifier.background(
+                                        Brush.sweepGradient(
+                                            (0..6).map { hslColor(it * 60f, 1f, 0.5f) }
+                                        )
+                                    )
+                                )
+                                .then(
+                                    if (isCustom) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                    else Modifier
+                                )
+                                .clickable { showColorDialog = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "+",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
                     }
                 }
 
@@ -603,23 +649,20 @@ fun GeneratorScreen(onBack: () -> Unit) {
 private fun styleLabel(style: GenStyle?): Int = when (style) {
     null -> R.string.style_random
     GenStyle.BLOBS -> R.string.style_blobs
-    GenStyle.RINGS -> R.string.style_rings
     GenStyle.SHAPES -> R.string.style_shapes
-    GenStyle.BANDS -> R.string.style_bands
     GenStyle.ORGANIC -> R.string.style_organic
     GenStyle.AURORA -> R.string.style_aurora
     GenStyle.TILES -> R.string.style_tiles
     GenStyle.CONTOUR -> R.string.style_contour
     GenStyle.PASTEL -> R.string.style_pastel
-    GenStyle.GRAIN -> R.string.style_grain
     GenStyle.EDGE -> R.string.style_edge
-    GenStyle.DISCS -> R.string.style_discs
     GenStyle.GLASS -> R.string.style_glass
-    GenStyle.RIBBONS -> R.string.style_ribbons
-    GenStyle.ARCHES -> R.string.style_arches
-    GenStyle.DOTS -> R.string.style_dots
     GenStyle.FLOW -> R.string.style_flow
     GenStyle.PILLS -> R.string.style_pills
+    GenStyle.BENZENE -> R.string.style_benzene
+    GenStyle.LABWARE -> R.string.style_labware
+    GenStyle.CRYSTAL -> R.string.style_crystal
+    GenStyle.MOLECULE -> R.string.style_molecule
 }
 
 /** Tile that shows one Material-style shape and toggles it on / off. */
@@ -680,4 +723,95 @@ private fun PreviewCard(label: String, bitmap: Bitmap?, ratio: Float, height: Dp
         Spacer(Modifier.height(4.dp))
         Text(text = label, style = MaterialTheme.typography.labelMedium)
     }
+}
+
+private fun hexOf(hue: Float, sat: Float): String {
+    val color = ColorUtils.HSLToColor(floatArrayOf(hue, sat, 0.5f))
+    return String.format("#%06X", color and 0xFFFFFF)
+}
+
+/** Pick any color: hue slider on a rainbow bar, saturation slider or a hex code. */
+@Composable
+private fun ColorPickerDialog(
+    initialHue: Float,
+    initialSat: Float,
+    onApply: (Float, Float) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var h by remember { mutableFloatStateOf(initialHue) }
+    var s by remember { mutableFloatStateOf(initialSat) }
+    var hex by remember { mutableStateOf(hexOf(initialHue, initialSat)) }
+    val preview = hslColor(h, s, 0.5f)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.color_custom)) },
+        text = {
+            Column {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(preview)
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.gen_hue), style = MaterialTheme.typography.labelLarge)
+                Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .clip(CircleShape)
+                            .background(Brush.horizontalGradient((0..6).map { hslColor(it * 60f, 1f, 0.5f) }))
+                    )
+                    Slider(
+                        value = h,
+                        onValueChange = {
+                            h = it
+                            hex = hexOf(h, s)
+                        },
+                        valueRange = 0f..360f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = preview,
+                            activeTrackColor = Color.Transparent,
+                            inactiveTrackColor = Color.Transparent
+                        )
+                    )
+                }
+                Text(stringResource(R.string.gen_saturation), style = MaterialTheme.typography.labelLarge)
+                Slider(
+                    value = s,
+                    onValueChange = {
+                        s = it
+                        hex = hexOf(h, s)
+                    },
+                    valueRange = 0.3f..1f,
+                    colors = SliderDefaults.colors(thumbColor = preview, activeTrackColor = preview)
+                )
+                OutlinedTextField(
+                    value = hex,
+                    onValueChange = { text ->
+                        hex = text.take(7)
+                        val clean = text.removePrefix("#")
+                        if (clean.length == 6 && clean.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) {
+                            val argb = android.graphics.Color.parseColor("#" + clean)
+                            val hsl = FloatArray(3)
+                            ColorUtils.colorToHSL(argb, hsl)
+                            h = hsl[0]
+                            s = hsl[1].coerceIn(0.3f, 1f)
+                        }
+                    },
+                    label = { Text(stringResource(R.string.color_hex)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onApply(h, s) }) { Text(stringResource(R.string.color_apply)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.color_cancel)) }
+        }
+    )
 }

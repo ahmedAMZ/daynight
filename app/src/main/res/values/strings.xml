@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">DualWallpaper</string>
+    <string name="app_name">AZ walls</string>
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="light">Light</string>
@@ -16,12 +16,12 @@
     <string name="wallpaper_saved">Wallpaper saved</string>
     <string name="save_failed">Could not save the image</string>
     <string name="about_title">About</string>
-    <string name="about_body">DualWallpaper switches the Lock screen and Home screen wallpaper automatically when the device theme changes between Light and Dark.\n\nIt uses no wake locks and no alarms, so it does not affect deep sleep.\n\nTip: in any gallery app choose Share (or Set as) and pick DualWallpaper to use an image as the Light or Dark wallpaper.</string>
+    <string name="about_body">AZ walls switches the Lock screen and Home screen wallpaper automatically when the device theme changes between Light and Dark.\n\nIt uses no wake locks and no alarms, so it does not affect deep sleep.\n\nTip: in any gallery app choose Share (or Set as) and pick AZ walls to use an image as the Light or Dark wallpaper.</string>
     <string name="version_format">Version %1$s</string>
     <string name="close">Close</string>
     <string name="back">Back</string>
     <string name="notif_channel">Theme watcher</string>
-    <string name="notif_title">DualWallpaper is on</string>
+    <string name="notif_title">AZ walls is on</string>
     <string name="notif_text">Switching the wallpaper with the device theme</string>
     <string name="generator_title">Generate wallpapers</string>
     <string name="gen_color">Color</string>
@@ -43,7 +43,7 @@
     <string name="tab_shapes">Shapes</string>
     <string name="gen_prev">Previous wallpaper</string>
     <string name="gen_next">Next wallpaper</string>
-    <string name="style_organic">Organic</string>
+    <string name="style_organic">Free forms</string>
     <string name="style_aurora">Aurora</string>
     <string name="style_tiles">Tiles</string>
     <string name="style_contour">Contour</string>
@@ -79,7 +79,7 @@
     <string name="style_dots">Dots</string>
     <string name="style_flow">Flow</string>
     <string name="style_pills">Pills</string>
-    <string name="import_label">DualWallpaper (Light / Dark)</string>
+    <string name="import_label">AZ walls (Light / Dark)</string>
     <string name="import_title">Set as wallpaper</string>
     <string name="import_light">Light wallpaper</string>
     <string name="import_dark">Dark wallpaper</string>
@@ -87,7 +87,7 @@
     <string name="import_failed">Could not open the image</string>
     <string name="cancel">Cancel</string>
     <string name="live">Live</string>
-    <string name="live_service_label">Sky (DualWallpaper)</string>
+    <string name="live_service_label">Sky (AZ walls)</string>
     <string name="live_hint">A live wallpaper whose colors follow the sun at your location: sunrise, day, sunset and a night sky with small stars. It only draws while the screen is on.</string>
     <string name="live_time">Preview time: %1$s</string>
     <string name="live_now">Now</string>
@@ -109,4 +109,17 @@
     <string name="live_location_failed">Could not get the location</string>
     <string name="live_sun_times">Sunrise %1$s  ·  Sunset %2$s</string>
     <string name="live_no_sun">The sun does not rise or set today here</string>
+    <string name="about_changes">About &amp; changes</string>
+    <string name="changes_title">Change log</string>
+    <string name="made_by">Designed &amp; developed by</string>
+    <string name="author_name">Ahmed Abd El-Aziz</string>
+    <string name="made_in_egypt">Made in Egypt 🇪🇬❤️</string>
+    <string name="style_benzene">Benzene rings</string>
+    <string name="style_labware">Lab glassware</string>
+    <string name="style_crystal">Inorganic crystals</string>
+    <string name="style_molecule">Organic compounds</string>
+    <string name="color_custom">Custom color</string>
+    <string name="color_hex">Hex code</string>
+    <string name="color_apply">Apply</string>
+    <string name="color_cancel">Cancel</string>
 </resources>
