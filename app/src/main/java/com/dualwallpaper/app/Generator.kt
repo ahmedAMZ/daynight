@@ -11,28 +11,57 @@ import android.graphics.Shader
 import androidx.core.graphics.ColorUtils
 import kotlin.math.PI
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
-enum class GenStyle { BLOBS, WAVES, RINGS, SHAPES, BANDS, MOSAIC, NESTED, CONFETTI }
+enum class GenStyle {
+    BLOBS, WAVES, RINGS, SHAPES, BANDS, MOSAIC, NESTED, CONFETTI,
+    ORGANIC, PETALS, AURORA, TILES, CONTOUR, PASTEL, GRAIN, EDGE, CARDS
+}
+
+/** Allowed range and default for the "number of shapes" slider of a style. */
+class CountSpec(val min: Int, val max: Int, val default: Int)
 
 /** Tonal palette derived from a seed hue/saturation, for the light or dark variant. */
-private class Palette(private val hue: Float, private val sat: Float, private val dark: Boolean) {
+private class Palette(private val hue: Float, private val sat: Float, val dark: Boolean) {
     private val lights: FloatArray =
         if (dark) floatArrayOf(0.12f, 0.18f, 0.26f, 0.38f, 0.54f)
         else floatArrayOf(0.92f, 0.86f, 0.78f, 0.67f, 0.55f)
     private val sats: FloatArray = floatArrayOf(0.50f, 0.60f, 0.70f, 0.82f, 0.90f)
+    private val neutralLights: FloatArray =
+        if (dark) floatArrayOf(0.16f, 0.24f, 0.34f, 0.50f, 0.70f)
+        else floatArrayOf(0.90f, 0.80f, 0.68f, 0.50f, 0.30f)
 
     val bg: Int = hsl(0f, sat * 0.5f, if (dark) 0.07f else 0.95f)
+    /** Strong neutral that contrasts with the background (charcoal on light, cream on dark). */
+    val ink: Int = hsl(0f, sat * 0.25f, if (dark) 0.93f else 0.14f)
+    /** Bright edge highlight used by the 3D petals. */
+    val rim: Int = hsl(0f, sat * 0.25f, if (dark) 0.88f else 0.97f)
+    /** Hazy backdrop of the aurora style. */
+    val haze: Int = hsl(0f, sat * 0.45f, if (dark) 0.10f else 0.74f)
+    /** Muted slate backdrop. */
+    val slate: Int = hsl(0f, sat * 0.30f, if (dark) 0.20f else 0.80f)
+    /** Saturated field color for flat compositions. */
+    val field: Int = hsl(0f, sat * 0.60f, if (dark) 0.18f else 0.93f)
 
     /** i = 0 (close to background) .. 4 (accent). */
     fun tone(i: Int, hueShift: Float = 0f): Int {
         val k = i.coerceIn(0, 4)
         return hsl(hueShift, sat * sats[k], lights[k])
     }
+
+    /** Almost colorless tones tinted with the seed hue. i = 0 (light-ish) .. 4 (strong). */
+    fun neutral(i: Int): Int = hsl(0f, sat * 0.18f, neutralLights[i.coerceIn(0, 4)])
+
+    /** Contrasting accent (roughly the complementary hue), same in light and dark. */
+    fun accent(i: Int): Int =
+        hsl(150f + 45f * (i % 3), (0.55f + 0.4f * sat).coerceAtMost(0.92f), if (dark) 0.56f else 0.52f)
 
     private fun hsl(hueShift: Float, s: Float, l: Float): Int {
         val h = (((hue + hueShift) % 360f) + 360f) % 360f
@@ -45,6 +74,26 @@ object Generator {
     private val TWO_PI: Float = (2.0 * PI).toFloat()
     private val kinds: Array<ShapeKind> = ShapeKind.values()
 
+    fun spec(style: GenStyle): CountSpec = when (style) {
+        GenStyle.BLOBS -> CountSpec(2, 16, 6)
+        GenStyle.WAVES -> CountSpec(2, 16, 6)
+        GenStyle.RINGS -> CountSpec(3, 28, 10)
+        GenStyle.SHAPES -> CountSpec(2, 40, 10)
+        GenStyle.BANDS -> CountSpec(3, 24, 9)
+        GenStyle.MOSAIC -> CountSpec(4, 60, 24)
+        GenStyle.NESTED -> CountSpec(3, 16, 7)
+        GenStyle.CONFETTI -> CountSpec(10, 200, 70)
+        GenStyle.ORGANIC -> CountSpec(1, 8, 4)
+        GenStyle.PETALS -> CountSpec(3, 18, 8)
+        GenStyle.AURORA -> CountSpec(1, 8, 4)
+        GenStyle.TILES -> CountSpec(4, 40, 14)
+        GenStyle.CONTOUR -> CountSpec(2, 10, 5)
+        GenStyle.PASTEL -> CountSpec(3, 16, 8)
+        GenStyle.GRAIN -> CountSpec(1, 5, 2)
+        GenStyle.EDGE -> CountSpec(2, 9, 4)
+        GenStyle.CARDS -> CountSpec(2, 10, 4)
+    }
+
     fun resolveStyle(style: GenStyle?, seed: Long): GenStyle {
         if (style != null) return style
         val all = GenStyle.values()
@@ -54,7 +103,7 @@ object Generator {
     /**
      * Same [seed] gives the same composition for light and dark; only the colors change.
      * Resolution independent: everything is positioned relative to width/height.
-     * [density] is 0..1 (how many / how small the elements are).
+     * [count] is the number of shapes (clamped to the range of the resolved style).
      */
     fun generate(
         width: Int,
@@ -64,7 +113,7 @@ object Generator {
         style: GenStyle?,
         seed: Long,
         dark: Boolean,
-        density: Float
+        count: Int
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -72,16 +121,28 @@ object Generator {
         val rnd = Random(seed)
         val w = width.toFloat()
         val h = height.toFloat()
-        val d = density.coerceIn(0f, 1f)
-        when (resolveStyle(style, seed)) {
-            GenStyle.BLOBS -> blobs(canvas, w, h, palette, rnd, d)
-            GenStyle.WAVES -> waves(canvas, w, h, palette, rnd, d)
-            GenStyle.RINGS -> rings(canvas, w, h, palette, rnd, d)
-            GenStyle.SHAPES -> shapes(canvas, w, h, palette, rnd, d)
-            GenStyle.BANDS -> bands(canvas, w, h, palette, rnd, d)
-            GenStyle.MOSAIC -> mosaic(canvas, w, h, palette, rnd, d)
-            GenStyle.NESTED -> nested(canvas, w, h, palette, rnd, d)
-            GenStyle.CONFETTI -> confetti(canvas, w, h, palette, rnd, d)
+        val resolved = resolveStyle(style, seed)
+        val sp = spec(resolved)
+        val n = count.coerceIn(sp.min, sp.max)
+        val d = (n - sp.min).toFloat() / (sp.max - sp.min).toFloat()
+        when (resolved) {
+            GenStyle.BLOBS -> blobs(canvas, w, h, palette, rnd, n, d)
+            GenStyle.WAVES -> waves(canvas, w, h, palette, rnd, n, d)
+            GenStyle.RINGS -> rings(canvas, w, h, palette, rnd, n)
+            GenStyle.SHAPES -> shapes(canvas, w, h, palette, rnd, n, d)
+            GenStyle.BANDS -> bands(canvas, w, h, palette, rnd, n)
+            GenStyle.MOSAIC -> mosaic(canvas, w, h, palette, rnd, n)
+            GenStyle.NESTED -> nested(canvas, w, h, palette, rnd, n)
+            GenStyle.CONFETTI -> confetti(canvas, w, h, palette, rnd, n)
+            GenStyle.ORGANIC -> organic(canvas, w, h, palette, rnd, n)
+            GenStyle.PETALS -> petals(canvas, w, h, palette, rnd, n)
+            GenStyle.AURORA -> aurora(canvas, w, h, palette, rnd, n)
+            GenStyle.TILES -> tiles(canvas, w, h, palette, rnd, n)
+            GenStyle.CONTOUR -> contour(canvas, w, h, palette, rnd, n)
+            GenStyle.PASTEL -> pastel(canvas, w, h, palette, rnd, n)
+            GenStyle.GRAIN -> grain(canvas, w, h, palette, rnd, n)
+            GenStyle.EDGE -> edge(canvas, w, h, palette, rnd, n, d)
+            GenStyle.CARDS -> cards(canvas, w, h, palette, rnd, n)
         }
         return bitmap
     }
@@ -100,15 +161,23 @@ object Generator {
         c.drawRect(0f, 0f, w, h, paint)
     }
 
+    /** Draws a shape; if [color] == [color2] the fill is flat, otherwise a diagonal gradient. */
     private fun drawShape(
         c: Canvas, paint: Paint, kind: ShapeKind,
         cx: Float, cy: Float, radius: Float, rotation: Float,
-        color: Int, color2: Int
+        color: Int, color2: Int,
+        sx: Float = 1f, sy: Float = 1f
     ) {
         c.save()
         c.translate(cx, cy)
         c.rotate(rotation)
-        paint.shader = LinearGradient(-radius, -radius, radius, radius, color, color2, Shader.TileMode.CLAMP)
+        if (sx != 1f || sy != 1f) c.scale(sx, sy)
+        if (color == color2) {
+            paint.shader = null
+            paint.color = color
+        } else {
+            paint.shader = LinearGradient(-radius, -radius, radius, radius, color, color2, Shader.TileMode.CLAMP)
+        }
         paint.pathEffect = Shapes.effect(kind, radius)
         c.drawPath(Shapes.path(kind, radius), paint)
         paint.pathEffect = null
@@ -116,12 +185,19 @@ object Generator {
         c.restore()
     }
 
-    private fun blobs(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, density: Float) {
+    private fun flat(
+        c: Canvas, paint: Paint, kind: ShapeKind,
+        cx: Float, cy: Float, radius: Float, rotation: Float, color: Int,
+        sx: Float = 1f, sy: Float = 1f
+    ) = drawShape(c, paint, kind, cx, cy, radius, rotation, color, color, sx, sy)
+
+    // ---------------------------------------------------------------- original styles
+
+    private fun blobs(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int, d: Float) {
         background(c, w, h, pal, false)
         val paint = newPaint()
-        val count = lerp(3f, 11f, density).toInt() + rnd.nextInt(2)
-        val sizeScale = lerp(1f, 0.6f, density)
-        repeat(count) {
+        val sizeScale = lerp(1f, 0.6f, d)
+        repeat(n) {
             val cx = rnd.nextFloat() * w
             val cy = rnd.nextFloat() * h
             val radius = w * (0.55f + rnd.nextFloat() * 0.7f) * sizeScale
@@ -136,16 +212,16 @@ object Generator {
         }
     }
 
-    private fun waves(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, density: Float) {
+    private fun waves(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int, d: Float) {
         val paint = newPaint()
         paint.shader = LinearGradient(0f, 0f, 0f, h, pal.bg, pal.tone(1), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w, h, paint)
-        val layers = lerp(3f, 12f, density).toInt() + rnd.nextInt(2)
+        val layers = n
         val steps = 80
         for (i in 0 until layers) {
             val t = i.toFloat() / layers
             val baseY = h * (0.18f + 0.8f * t)
-            val amp = w * (0.06f + rnd.nextFloat() * 0.12f) * lerp(1f, 0.6f, density)
+            val amp = w * (0.06f + rnd.nextFloat() * 0.12f) * lerp(1f, 0.6f, d)
             val freq = 0.6f + rnd.nextFloat() * 1.4f
             val phase = rnd.nextFloat() * TWO_PI
             val amp2 = amp * 0.4f
@@ -169,15 +245,14 @@ object Generator {
         }
     }
 
-    private fun rings(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, density: Float) {
+    private fun rings(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
         c.drawColor(pal.bg)
         val paint = newPaint()
         val cx = w * (0.2f + rnd.nextFloat() * 0.6f)
         val cy = h * (0.15f + rnd.nextFloat() * 0.55f)
-        val count = lerp(4f, 20f, density).toInt() + rnd.nextInt(3)
         val maxRadius = hypot(max(cx, w - cx), max(cy, h - cy))
-        for (k in count downTo 1) {
-            val f = k.toFloat() / count
+        for (k in n downTo 1) {
+            val f = k.toFloat() / n
             val radius = maxRadius * f.pow(1.25f)
             val index = ((1f - f) * 4.99f).toInt()
             paint.color = pal.tone(index, if (k % 2 == 0) 14f else -14f)
@@ -185,12 +260,11 @@ object Generator {
         }
     }
 
-    private fun shapes(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, density: Float) {
+    private fun shapes(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int, d: Float) {
         background(c, w, h, pal, false)
         val paint = newPaint()
-        val count = lerp(4f, 24f, density).toInt() + rnd.nextInt(3)
-        val base = lerp(0.34f, 0.11f, density)
-        repeat(count) {
+        val base = lerp(0.34f, 0.11f, d)
+        repeat(n) {
             val cx = rnd.nextFloat() * w
             val cy = rnd.nextFloat() * h
             val radius = w * base * (0.6f + rnd.nextFloat() * 0.7f)
@@ -201,14 +275,14 @@ object Generator {
         }
     }
 
-    private fun mosaic(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, density: Float) {
+    private fun mosaic(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
         background(c, w, h, pal, true)
         val paint = newPaint()
-        val cols = (3 + (density * 4f).toInt()).coerceIn(3, 7)
+        // Pick the grid so that the number of visible cells is roughly n.
+        val cols = sqrt(n * w / h).roundToInt().coerceIn(1, 8)
         val cell = w / cols
         val rows = ceil(h / cell).toInt() + 1
         val offsetY = (h - rows * cell) / 2f
-        val probability = lerp(0.35f, 1f, density)
         val tile = RectF()
         for (row in 0 until rows) {
             for (col in 0 until cols) {
@@ -226,7 +300,7 @@ object Generator {
                     paint.color = pal.tone(1)
                     c.drawRoundRect(tile, cell * 0.28f, cell * 0.28f, paint)
                 }
-                if (roll < probability) {
+                if (roll < 0.9f) {
                     val color = pal.tone(toneIndex, shift)
                     drawShape(
                         c, paint, kind, cx, cy, cell * 0.4f, quarter * 90f,
@@ -237,18 +311,17 @@ object Generator {
         }
     }
 
-    private fun nested(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, density: Float) {
+    private fun nested(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
         background(c, w, h, pal, true)
         val paint = newPaint()
         val kind = kinds[rnd.nextInt(kinds.size)]
         val cx = w * (0.25f + rnd.nextFloat() * 0.5f)
         val cy = h * (0.2f + rnd.nextFloat() * 0.5f)
-        val count = 4 + (density * 6f).toInt()
         val baseRadius = w * (0.75f + rnd.nextFloat() * 0.35f)
         val step = 6f + rnd.nextFloat() * 16f
-        for (k in 0 until count) {
-            val f = 1f - k.toFloat() / count
-            val index = ((k.toFloat() / count) * 4.99f).toInt()
+        for (k in 0 until n) {
+            val f = 1f - k.toFloat() / n
+            val index = ((k.toFloat() / n) * 4.99f).toInt()
             val color = pal.tone(index, (k % 3 - 1) * 14f)
             drawShape(
                 c, paint, kind, cx, cy, baseRadius * f, k * step,
@@ -257,11 +330,10 @@ object Generator {
         }
     }
 
-    private fun confetti(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, density: Float) {
+    private fun confetti(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
         background(c, w, h, pal, false)
         val paint = newPaint()
-        val count = lerp(25f, 140f, density).toInt()
-        repeat(count) {
+        repeat(n) {
             val cx = rnd.nextFloat() * w
             val cy = rnd.nextFloat() * h
             val radius = w * (0.018f + rnd.nextFloat() * 0.05f)
@@ -272,26 +344,357 @@ object Generator {
         }
     }
 
-    private fun bands(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, density: Float) {
+    private fun bands(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
         val paint = newPaint()
         paint.shader = LinearGradient(0f, 0f, 0f, h, pal.bg, pal.tone(0), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w, h, paint)
         val diag = hypot(w, h)
         val rect = RectF()
-        val thicknessScale = lerp(1.3f, 0.45f, density)
+        val angle = 18f + rnd.nextFloat() * 24f
+        val rad = Math.toRadians(angle.toDouble()).toFloat()
+        // Vertical extent of the screen once rotated, so about n bands are visible.
+        val span = h * cos(rad) + w * sin(rad)
+        val stepAvg = span / n
         c.save()
-        c.rotate(-18f - rnd.nextFloat() * 24f, w / 2f, h / 2f)
-        var y = h / 2f - diag * 0.6f
-        val end = h / 2f + diag * 0.6f
-        while (y < end) {
-            val thickness = w * (0.10f + rnd.nextFloat() * 0.22f) * thicknessScale
+        c.rotate(-angle, w / 2f, h / 2f)
+        val start = h / 2f - span / 2f
+        for (i in 0 until n) {
+            val thickness = stepAvg * (1.1f + rnd.nextFloat() * 0.9f)
+            val y = start + i * stepAvg
             val color = pal.tone(1 + rnd.nextInt(4), (rnd.nextInt(3) - 1) * 26f)
             val color2 = ColorUtils.blendARGB(color, pal.tone(rnd.nextInt(5)), 0.5f)
             rect.set(w / 2f - diag * 0.6f, y, w / 2f + diag * 0.6f, y + thickness)
             paint.shader = LinearGradient(rect.left, 0f, rect.right, 0f, color, color2, Shader.TileMode.CLAMP)
             c.drawRoundRect(rect, thickness / 2f, thickness / 2f, paint)
-            y += thickness * (0.5f + rnd.nextFloat() * 0.5f)
         }
+        c.restore()
+    }
+
+    // ---------------------------------------------------------------- new styles
+
+    private val organicKinds = arrayOf(
+        ShapeKind.EGG, ShapeKind.DROP, ShapeKind.BLOB, ShapeKind.OVAL, ShapeKind.SQUIRCLE, ShapeKind.EGG
+    )
+
+    /** Huge flat organic shapes cropped by the screen edges, one accent color. */
+    private fun organic(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
+        c.drawColor(pal.bg)
+        val paint = newPaint()
+        val colors = intArrayOf(pal.accent(0), pal.neutral(3), pal.neutral(1), pal.ink, pal.tone(2))
+        val firstSide = rnd.nextBoolean()
+        for (i in 0 until n) {
+            val left = if (i % 2 == 0) firstSide else !firstSide
+            val cx = if (left) w * (-0.08f + rnd.nextFloat() * 0.18f) else w * (0.9f + rnd.nextFloat() * 0.18f)
+            val cy = h * ((i + 0.5f) / n + (rnd.nextFloat() - 0.5f) * 0.12f)
+            val radius = w * (0.42f + rnd.nextFloat() * 0.35f) * (if (n > 4) 0.8f else 1f)
+            val rotation = (rnd.nextFloat() - 0.5f) * 50f + (if (rnd.nextBoolean()) 180f else 0f)
+            val kind = organicKinds[rnd.nextInt(organicKinds.size)]
+            val color = colors[i % colors.size]
+            flat(c, paint, kind, cx, cy, radius, rotation, color, 1f, 1.15f + rnd.nextFloat() * 0.5f)
+        }
+    }
+
+    /** Stack of 3D-looking discs fanning out from the left edge with a bright rim. */
+    private fun petals(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
+        val paint = newPaint()
+        paint.shader = LinearGradient(0f, 0f, w, h, pal.neutral(0), pal.neutral(1), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w, h, paint)
+        val px = -w * (0.05f + rnd.nextFloat() * 0.1f)
+        val py = h * (0.4f + rnd.nextFloat() * 0.2f)
+        val b = w * (0.3f + rnd.nextFloat() * 0.1f) * (if (n > 10) 0.8f else 1f)
+        val faceA = pal.neutral(if (pal.dark) 1 else 3)
+        val faceB = pal.neutral(if (pal.dark) 3 else 2)
+        val rimW = b * 0.07f
+        val rect = RectF()
+        for (i in 0 until n) {
+            val t = if (n == 1) 0.5f else i / (n - 1f)
+            val angle = lerp(-68f, 58f, t) + (rnd.nextFloat() - 0.5f) * 6f
+            val len = w * (1.0f + rnd.nextFloat() * 0.25f)
+            c.save()
+            c.translate(px, py)
+            c.rotate(angle)
+            paint.shader = null
+            paint.color = pal.rim
+            rect.set(rimW * 0.6f, -b + rimW, len + rimW * 0.6f, b + rimW)
+            c.drawRoundRect(rect, b * 0.9f, b * 0.9f, paint)
+            rect.set(0f, -b, len, b)
+            paint.shader = LinearGradient(0f, -b, len, b, faceA, faceB, Shader.TileMode.CLAMP)
+            c.drawRoundRect(rect, b * 0.9f, b * 0.9f, paint)
+            paint.shader = null
+            c.restore()
+        }
+    }
+
+    /** Soft diagonal glowing light in a hazy backdrop. */
+    private fun aurora(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
+        c.drawColor(pal.haze)
+        val paint = newPaint()
+        var firstX = w * 0.4f
+        var firstY = h * 0.3f
+        for (k in 0 until n) {
+            val cx = w * (0.15f + 0.7f * rnd.nextFloat())
+            val cy = h * (0.15f + 0.6f * rnd.nextFloat())
+            if (k == 0) {
+                firstX = cx
+                firstY = cy
+            }
+            val rad = w * (0.7f + 0.8f * rnd.nextFloat())
+            val color = pal.tone(3 + rnd.nextInt(2), (rnd.nextInt(3) - 1) * 24f)
+            c.save()
+            c.rotate(-35f + (rnd.nextFloat() - 0.5f) * 20f, cx, cy)
+            c.scale(1f, 0.45f + 0.25f * rnd.nextFloat(), cx, cy)
+            paint.shader = RadialGradient(
+                cx, cy, rad,
+                ColorUtils.setAlphaComponent(color, 235),
+                ColorUtils.setAlphaComponent(color, 0),
+                Shader.TileMode.CLAMP
+            )
+            c.drawCircle(cx, cy, rad, paint)
+            c.restore()
+        }
+        // Bright core on the first glow.
+        val core = pal.tone(1)
+        paint.shader = RadialGradient(
+            firstX, firstY, w * 0.55f,
+            ColorUtils.setAlphaComponent(core, if (pal.dark) 150 else 110),
+            ColorUtils.setAlphaComponent(core, 0),
+            Shader.TileMode.CLAMP
+        )
+        c.drawCircle(firstX, firstY, w * 0.55f, paint)
+        // Fade to the backdrop at the bottom.
+        paint.shader = LinearGradient(
+            0f, h * 0.55f, 0f, h,
+            ColorUtils.setAlphaComponent(pal.haze, 0), pal.haze, Shader.TileMode.CLAMP
+        )
+        c.drawRect(0f, 0f, w, h, paint)
+        paint.shader = null
+    }
+
+    /** Tilted grid of rounded tiles and pills. */
+    private fun tiles(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
+        c.drawColor(pal.tone(3))
+        val paint = newPaint()
+        val cell = sqrt(w * h / n)
+        val gap = cell * 0.10f
+        val diag = hypot(w, h)
+        val cells = ceil(diag / cell).toInt() + 1
+        val x0 = w / 2f - diag / 2f
+        val y0 = h / 2f - diag / 2f
+        val rect = RectF()
+        val toneIdx = intArrayOf(0, 1, 2, 4)
+        c.save()
+        c.rotate(-30f, w / 2f, h / 2f)
+        for (row in 0 until cells) {
+            var col = 0
+            while (col < cells) {
+                val roll = rnd.nextFloat()
+                val span = if (roll < 0.22f) 2 else 1
+                val skip = roll > 0.92f
+                val choice = rnd.nextInt(8)
+                val idx = toneIdx[rnd.nextInt(toneIdx.size)]
+                val shift = (rnd.nextInt(3) - 1) * 18f
+                val neutralIdx = rnd.nextInt(5)
+                val cornerJitter = rnd.nextFloat()
+                if (!skip) {
+                    val x = x0 + col * cell
+                    val y = y0 + row * cell
+                    rect.set(x + gap / 2f, y + gap / 2f, x + span * cell - gap / 2f, y + cell - gap / 2f)
+                    paint.shader = null
+                    paint.color = if (choice < 5) pal.tone(idx, shift) else pal.neutral(neutralIdx)
+                    val radius = if (span == 2) cell * 0.5f else cell * (0.16f + 0.14f * cornerJitter)
+                    c.drawRoundRect(rect, radius, radius, paint)
+                }
+                col += span
+            }
+        }
+        c.restore()
+    }
+
+    private val contourKinds = arrayOf(
+        ShapeKind.CIRCLE, ShapeKind.SQUIRCLE, ShapeKind.COOKIE12, ShapeKind.FLOWER, ShapeKind.SOFT_BURST
+    )
+
+    /** Two corner shapes surrounded by stepped, slightly rotated contour layers. */
+    private fun contour(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
+        background(c, w, h, pal, true)
+        val paint = newPaint()
+        val kind = contourKinds[rnd.nextInt(contourKinds.size)]
+        val mirror = rnd.nextBoolean()
+        val ax = floatArrayOf(0.02f, 0.98f)
+        val ay = floatArrayOf(0.17f, 0.83f)
+        for (g in 0..1) {
+            val cx = (if (mirror) 1f - ax[g] else ax[g]) * w
+            val cy = ay[g] * h
+            val base = w * (0.42f + rnd.nextFloat() * 0.15f)
+            val step = base * 0.1f
+            for (k in n downTo 0) {
+                val f = k.toFloat() / n
+                val color = ColorUtils.blendARGB(pal.tone(3), pal.tone(1), f)
+                drawShape(
+                    c, paint, kind, cx, cy, base + k * step, k * 3f,
+                    color, ColorUtils.blendARGB(color, pal.bg, 0.25f)
+                )
+            }
+        }
+    }
+
+    private val pastelKinds = arrayOf(
+        ShapeKind.CIRCLE, ShapeKind.WEDGE, ShapeKind.DROP, ShapeKind.SQUIRCLE, ShapeKind.OVAL, ShapeKind.CIRCLE
+    )
+
+    /** Overlapping soft circles, wedges and drops weighted toward the bottom. */
+    private fun pastel(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
+        val paint = newPaint()
+        paint.shader = LinearGradient(0f, 0f, w, h * 0.6f, pal.tone(1), pal.tone(0), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w, h, paint)
+        paint.shader = null
+        val radii = FloatArray(n) { w * (0.1f + 0.4f * rnd.nextFloat().pow(1.6f)) }
+        radii.sortDescending()
+        for (i in 0 until n) {
+            val cx = w * (-0.05f + 1.1f * rnd.nextFloat())
+            val cy = h * (0.35f + 0.65f * rnd.nextFloat().pow(0.8f))
+            val kind = pastelKinds[rnd.nextInt(pastelKinds.size)]
+            val rotation = rnd.nextFloat() * 360f
+            val color = when (rnd.nextInt(4)) {
+                0 -> ColorUtils.blendARGB(pal.accent(rnd.nextInt(3)), pal.bg, 0.55f)
+                1 -> pal.tone(0, (rnd.nextInt(3) - 1) * 40f)
+                2 -> pal.tone(2, (rnd.nextInt(3) - 1) * 40f)
+                else -> pal.tone(1, (rnd.nextInt(3) - 1) * 30f)
+            }
+            flat(c, paint, kind, cx, cy, radii[i], rotation, color)
+        }
+    }
+
+    /** Tilted rounded squares leaving a stippled (grainy) motion trail. */
+    private fun grain(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
+        c.drawColor(pal.slate)
+        val paint = newPaint()
+        val stroke = max(0.8f, w / 540f)
+        paint.strokeWidth = stroke
+        paint.strokeCap = Paint.Cap.SQUARE
+        val dots = ((0.06f * w * h / (stroke * stroke)) / n).toInt().coerceIn(2000, 40000)
+        val buckets = Array(4) { FloatArray(dots * 2) }
+        val sizes = IntArray(4)
+        val alphas = intArrayOf(70, 130, 190, 240)
+        val trailColor = pal.tone(4)
+        val faceColor = pal.tone(if (pal.dark) 2 else 3)
+        val rect = RectF()
+        for (i in 0 until n) {
+            val half = w * (0.18f + rnd.nextFloat() * 0.1f)
+            val cx = w * (0.3f + rnd.nextFloat() * 0.45f)
+            val cy = h * (0.15f + 0.7f * (i + 0.5f) / n) + (rnd.nextFloat() - 0.5f) * h * 0.05f
+            val rot = -25f + rnd.nextFloat() * 50f
+            val rotRad = Math.toRadians(rot.toDouble()).toFloat()
+            val cosR = cos(rotRad)
+            val sinR = sin(rotRad)
+            val trailAng = rnd.nextFloat() * TWO_PI
+            val dx = cos(trailAng)
+            val dy = sin(trailAng)
+            val trail = half * (1.2f + rnd.nextFloat())
+            for (b in 0 until 4) sizes[b] = 0
+            for (k in 0 until dots) {
+                val u = (rnd.nextFloat() * 2f - 1f) * half
+                val v = (rnd.nextFloat() * 2f - 1f) * half
+                val s = rnd.nextFloat().pow(2f) * trail
+                val bucket = ((1f - s / trail) * 3.99f).toInt().coerceIn(0, 3)
+                val x = cx + u * cosR - v * sinR + dx * s
+                val y = cy + u * sinR + v * cosR + dy * s
+                val arr = buckets[bucket]
+                val pos = sizes[bucket]
+                arr[pos] = x
+                arr[pos + 1] = y
+                sizes[bucket] = pos + 2
+            }
+            for (b in 0 until 4) {
+                paint.color = ColorUtils.setAlphaComponent(trailColor, alphas[b])
+                c.drawPoints(buckets[b], 0, sizes[b], paint)
+            }
+            c.save()
+            c.translate(cx, cy)
+            c.rotate(rot)
+            rect.set(-half, -half, half, half)
+            paint.shader = LinearGradient(
+                -half, -half, half, half, faceColor, ColorUtils.blendARGB(faceColor, pal.slate, 0.2f),
+                Shader.TileMode.CLAMP
+            )
+            c.drawRoundRect(rect, half * 0.42f, half * 0.42f, paint)
+            paint.shader = null
+            c.restore()
+        }
+    }
+
+    private val edgeKinds = arrayOf(
+        ShapeKind.CIRCLE, ShapeKind.SQUIRCLE, ShapeKind.SCALLOP, ShapeKind.COOKIE9,
+        ShapeKind.FLOWER, ShapeKind.PENTAGON, ShapeKind.SUNNY, ShapeKind.BLOB
+    )
+
+    /** Big flat Material-style shapes cropped by the left and right edges. */
+    private fun edge(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int, d: Float) {
+        c.drawColor(pal.field)
+        val paint = newPaint()
+        val colors = intArrayOf(
+            pal.accent(0), pal.tone(2), ColorUtils.blendARGB(pal.field, pal.ink, 0.14f),
+            pal.accent(1), pal.neutral(3), pal.tone(4)
+        )
+        val firstSide = rnd.nextBoolean()
+        val offset = rnd.nextInt(edgeKinds.size)
+        val base = lerp(0.42f, 0.22f, d)
+        for (i in 0 until n) {
+            val left = if (i % 2 == 0) firstSide else !firstSide
+            val kind = edgeKinds[(offset + i) % edgeKinds.size]
+            val cx = if (left) w * (rnd.nextFloat() * 0.06f) else w * (0.94f + rnd.nextFloat() * 0.06f)
+            val cy = h * ((i + 0.5f) / n) + (rnd.nextFloat() - 0.5f) * h * 0.05f
+            val radius = w * base * (0.85f + rnd.nextFloat() * 0.35f)
+            val rotation = if (kind == ShapeKind.SQUIRCLE) 45f else rnd.nextFloat() * 360f
+            flat(c, paint, kind, cx, cy, radius, rotation, colors[i % colors.size])
+        }
+    }
+
+    private val cardExtraKinds = arrayOf(
+        ShapeKind.SCALLOP, ShapeKind.CIRCLE, ShapeKind.DROP, ShapeKind.SQUIRCLE
+    )
+
+    /** A tilted card with a bright rim and a badge, over big scalloped shapes. */
+    private fun cards(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
+        val paint = newPaint()
+        paint.shader = LinearGradient(0f, 0f, 0f, h, pal.tone(1), pal.tone(0), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w, h, paint)
+        paint.shader = null
+        val mirror = rnd.nextBoolean()
+        fun mx(x: Float) = if (mirror) 1f - x else x
+
+        // Big scalloped shape bottom.
+        flat(c, paint, ShapeKind.SCALLOP, w * mx(0.78f), h * 0.84f, w * 0.85f, rnd.nextFloat() * 30f, pal.tone(2))
+        // Extra smaller shapes.
+        for (i in 0 until n - 2) {
+            val kind = cardExtraKinds[rnd.nextInt(cardExtraKinds.size)]
+            val color = when (rnd.nextInt(3)) {
+                0 -> pal.tone(2, (rnd.nextInt(3) - 1) * 30f)
+                1 -> pal.tone(3)
+                else -> ColorUtils.blendARGB(pal.accent(i), pal.bg, 0.45f)
+            }
+            flat(
+                c, paint, kind,
+                w * rnd.nextFloat(), h * (0.35f + 0.65f * rnd.nextFloat()),
+                w * (0.1f + 0.15f * rnd.nextFloat()), rnd.nextFloat() * 360f, color
+            )
+        }
+        // The card.
+        val cw = w * 0.95f
+        val ch = w * 0.52f
+        val t = cw * 0.05f
+        val rect = RectF()
+        c.save()
+        c.translate(w * mx(0.74f), h * 0.2f)
+        c.rotate(if (mirror) 30f else -30f)
+        paint.color = if (pal.dark) pal.tone(4, 60f) else pal.tone(0, 60f)
+        rect.set(-cw / 2f - t, -ch / 2f - t, cw / 2f, ch / 2f)
+        c.drawRoundRect(rect, ch * 0.2f, ch * 0.2f, paint)
+        paint.color = pal.tone(if (pal.dark) 3 else 2, 0f)
+        rect.set(-cw / 2f, -ch / 2f, cw / 2f, ch / 2f)
+        c.drawRoundRect(rect, ch * 0.2f, ch * 0.2f, paint)
+        val badge = if (pal.dark) pal.accent(0) else ColorUtils.blendARGB(pal.accent(0), pal.bg, 0.35f)
+        flat(c, paint, ShapeKind.SCALLOP, 0f, 0f, ch * 0.28f, 0f, badge)
         c.restore()
     }
 }

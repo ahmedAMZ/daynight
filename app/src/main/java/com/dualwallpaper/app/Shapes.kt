@@ -19,7 +19,8 @@ enum class ShapeKind {
     TRIANGLE, DIAMOND, PENTAGON, GEM, SLANTED,
     COOKIE4, COOKIE6, COOKIE9, COOKIE12,
     FLOWER, CLOVER4, CLOVER8, SUNNY,
-    BURST, SOFT_BURST, HEART, BUN
+    BURST, SOFT_BURST, HEART, BUN,
+    EGG, DROP, WEDGE, SCALLOP, BLOB
 }
 
 object Shapes {
@@ -70,6 +71,21 @@ object Shapes {
         ShapeKind.BURST -> star(12, r, r * 0.72f)
         ShapeKind.SOFT_BURST -> star(10, r, r * 0.75f)
         ShapeKind.HEART -> heart(r)
+        ShapeKind.EGG -> egg(r)
+        ShapeKind.DROP -> Path().apply {
+            val q = 0.9f * r
+            addRoundRect(RectF(-q, -q, q, q), floatArrayOf(q, q, 0f, 0f, q, q, q, q), Path.Direction.CW)
+        }
+        ShapeKind.WEDGE -> Path().apply {
+            moveTo(0f, 0f)
+            arcTo(RectF(-r, -r, r, r), -140f, 100f)
+            close()
+            offset(0f, 0.35f * r)
+        }
+        ShapeKind.SCALLOP -> polar { t -> r * (0.86f + 0.14f * abs(cos(5.5f * t))) }
+        ShapeKind.BLOB -> polar { t ->
+            r * (0.8f + 0.09f * cos(2f * t + 0.6f) + 0.07f * cos(3f * t + 2.1f) + 0.04f * cos(5f * t + 1.3f))
+        }
         ShapeKind.BUN -> Path().apply {
             addRoundRect(RectF(-r, -0.95f * r, r, 0f), 0.45f * r, 0.45f * r, Path.Direction.CW)
             addRoundRect(RectF(-0.82f * r, -0.15f * r, 0.82f * r, 0.9f * r), 0.4f * r, 0.4f * r, Path.Direction.CW)
@@ -88,9 +104,24 @@ object Shapes {
             ShapeKind.SEMICIRCLE -> 0.1f * r
             ShapeKind.BURST -> 0.05f * r
             ShapeKind.SOFT_BURST -> 0.16f * r
+            ShapeKind.WEDGE -> 0.08f * r
+            ShapeKind.DROP -> 0.04f * r
             else -> 0f
         }
         return if (radius > 0f) CornerPathEffect(radius) else null
+    }
+
+    private fun egg(r: Float): Path {
+        val path = Path()
+        val steps = 180
+        for (s in 0..steps) {
+            val t = TWO_PI * s / steps
+            val x = 0.78f * r * cos(t) * (1f - 0.28f * sin(t))
+            val y = -r * sin(t)
+            if (s == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        return path
     }
 
     private fun polar(fn: (Float) -> Float): Path {

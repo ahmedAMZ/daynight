@@ -34,7 +34,7 @@ object Store {
     }
 
     /** Last used generator settings (kept so they are included in backups). style "" = random. */
-    class GenSettings(val hue: Float, val sat: Float, val style: String, val density: Float)
+    class GenSettings(val hue: Float, val sat: Float, val style: String, val count: Int)
 
     fun loadGen(context: Context): GenSettings {
         val p = prefs(context)
@@ -42,16 +42,16 @@ object Store {
             p.getFloat("gen_hue", 200f),
             p.getFloat("gen_sat", 0.65f),
             p.getString("gen_style", "") ?: "",
-            p.getFloat("gen_density", 0.5f)
+            p.getInt("gen_count", 8)
         )
     }
 
-    fun saveGen(context: Context, hue: Float, sat: Float, style: String, density: Float) {
+    fun saveGen(context: Context, hue: Float, sat: Float, style: String, count: Int) {
         prefs(context).edit()
             .putFloat("gen_hue", hue)
             .putFloat("gen_sat", sat)
             .putString("gen_style", style)
-            .putFloat("gen_density", density)
+            .putInt("gen_count", count)
             .apply()
     }
 
