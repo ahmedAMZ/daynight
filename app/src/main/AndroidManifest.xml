@@ -24,6 +24,26 @@
             </intent-filter>
         </activity>
 
+        <!-- Share / "Set as" target for images coming from gallery apps -->
+        <activity
+            android:name=".ImportActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/import_label"
+            android:taskAffinity=""
+            android:theme="@style/Theme.DualWallpaper.Import">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.ATTACH_DATA" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".ThemeWatcherService"
             android:exported="false"

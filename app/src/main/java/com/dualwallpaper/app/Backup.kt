@@ -14,7 +14,7 @@ import java.util.zip.ZipOutputStream
 
 /**
  * Backup = one ZIP file with:
- *  - settings.json                (on/off + generator settings)
+ *  - settings.json                (on/off + generator settings + per-style shape settings)
  *  - current/wallpaper_*.jpg      (the active Light / Dark wallpapers)
  *  - library/<id>_light|dark.jpg  (wallpapers saved inside the app)
  */
@@ -36,6 +36,12 @@ object Backup {
                 settings.put("genStyle", gen.style)
                 settings.put("genCount", gen.count)
                 settings.put("genShapes", gen.shapes)
+                val counts = JSONObject()
+                for ((style, value) in Store.allStyleCounts(context)) counts.put(style, value)
+                settings.put("styleCounts", counts)
+                val shapes = JSONObject()
+                for ((style, value) in Store.allStyleShapes(context)) shapes.put(style, value)
+                settings.put("styleShapes", shapes)
                 putBytes(zip, "settings.json", settings.toString().toByteArray(Charsets.UTF_8))
 
                 for (mode in Mode.values()) {
@@ -98,6 +104,13 @@ object Backup {
             json.optInt("genCount", 8),
             json.optString("genShapes", "")
         )
+        Store.clearStyleConfig(context)
+        json.optJSONObject("styleCounts")?.let { counts ->
+            for (style in counts.keys()) Store.saveStyleCount(context, style, counts.optInt(style, 0))
+        }
+        json.optJSONObject("styleShapes")?.let { shapes ->
+            for (style in shapes.keys()) Store.saveStyleShapes(context, style, shapes.optString(style))
+        }
     }
 
     private fun putBytes(zip: ZipOutputStream, name: String, bytes: ByteArray) {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+- New: share an image from any gallery app (Share, or Set as) to DualWallpaper and choose Light wallpaper, Dark wallpaper or both.
+- Generator: removed the Sun and Mosaic styles.
+- Generator: the number of shapes and the shape types you choose are now remembered separately for each style (and included in backups).
+- Generator: Contour improved. The light version has a soft tinted backdrop instead of white, layers fade smoothly into it, every layer has a hairline edge, and the two corners differ slightly.
+- Generator: 4 new calm and simple styles: Arches, Dots, Flow and Pills.
+
 ## 1.3.0
 - Generator: removed the Cards, Waves, Petals, Nested and Confetti styles.
 - Generator: 4 new styles with big, calm shapes (Discs, Glass, Ribbons, Sun).

@@ -57,6 +57,55 @@ object Store {
             .apply()
     }
 
+    // ---- Per-style memory: number of shapes and shape types the user chose for each style.
+
+    private const val STYLE_COUNT = "style_count_"
+    private const val STYLE_SHAPES = "style_shapes_"
+
+    fun styleCount(context: Context, style: String): Int? {
+        val p = prefs(context)
+        return if (p.contains(STYLE_COUNT + style)) p.getInt(STYLE_COUNT + style, 0) else null
+    }
+
+    fun styleShapes(context: Context, style: String): String? =
+        prefs(context).getString(STYLE_SHAPES + style, null)
+
+    fun saveStyleCount(context: Context, style: String, count: Int) {
+        prefs(context).edit().putInt(STYLE_COUNT + style, count).apply()
+    }
+
+    /** [shapes] = comma separated shape names, or null to go back to the style's default shapes. */
+    fun saveStyleShapes(context: Context, style: String, shapes: String?) {
+        val e = prefs(context).edit()
+        if (shapes == null) e.remove(STYLE_SHAPES + style) else e.putString(STYLE_SHAPES + style, shapes)
+        e.apply()
+    }
+
+    fun allStyleCounts(context: Context): Map<String, Int> {
+        val out = LinkedHashMap<String, Int>()
+        for ((key, value) in prefs(context).all) {
+            if (key.startsWith(STYLE_COUNT) && value is Int) out[key.removePrefix(STYLE_COUNT)] = value
+        }
+        return out
+    }
+
+    fun allStyleShapes(context: Context): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        for ((key, value) in prefs(context).all) {
+            if (key.startsWith(STYLE_SHAPES) && value is String) out[key.removePrefix(STYLE_SHAPES)] = value
+        }
+        return out
+    }
+
+    fun clearStyleConfig(context: Context) {
+        val p = prefs(context)
+        val e = p.edit()
+        for (key in p.all.keys) {
+            if (key.startsWith(STYLE_COUNT) || key.startsWith(STYLE_SHAPES)) e.remove(key)
+        }
+        e.apply()
+    }
+
     fun currentMode(config: Configuration): Mode =
         if ((config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES) {
             Mode.DARK

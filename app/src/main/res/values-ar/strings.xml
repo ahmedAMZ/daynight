@@ -16,7 +16,7 @@
     <string name="wallpaper_saved">تم حفظ الخلفية</string>
     <string name="save_failed">تعذّر حفظ الصورة</string>
     <string name="about_title">عن التطبيق</string>
-    <string name="about_body">يبدّل DualWallpaper خلفية شاشة القفل والشاشة الرئيسية تلقائياً عند تغيّر ثيم الجهاز بين النهاري والليلي.\n\nلا يستخدم Wake Lock ولا منبهات، فلا يؤثر على وضع Deep Sleep.</string>
+    <string name="about_body">يبدّل DualWallpaper خلفية شاشة القفل والشاشة الرئيسية تلقائياً عند تغيّر ثيم الجهاز بين النهاري والليلي.\n\nلا يستخدم Wake Lock ولا منبهات، فلا يؤثر على وضع Deep Sleep.\n\nنصيحة: من أي تطبيق معرض اختر مشاركة (أو تعيين كـ) ثم DualWallpaper لاستخدام الصورة كخلفية نهارية أو ليلية.</string>
     <string name="version_format">الإصدار %1$s</string>
     <string name="close">إغلاق</string>
     <string name="back">رجوع</string>
@@ -30,7 +30,6 @@
     <string name="gen_style">الشكل</string>
     <string name="style_random">عشوائي</string>
     <string name="style_blobs">فقاعات</string>
-    <string name="style_waves">موجات</string>
     <string name="style_rings">حلقات</string>
     <string name="style_shapes">أشكال</string>
     <string name="style_bands">أشرطة</string>
@@ -45,17 +44,12 @@
     <string name="gen_prev">الخلفية السابقة</string>
     <string name="gen_next">الخلفية التالية</string>
     <string name="style_organic">عضوية</string>
-    <string name="style_petals">بتلات</string>
     <string name="style_aurora">شفق</string>
     <string name="style_tiles">بلاطات</string>
     <string name="style_contour">كنتور</string>
     <string name="style_pastel">باستيل</string>
     <string name="style_grain">حبيبات</string>
     <string name="style_edge">حواف</string>
-    <string name="style_cards">بطاقات</string>
-    <string name="style_mosaic">فسيفساء</string>
-    <string name="style_nested">متداخلة</string>
-    <string name="style_confetti">قصاصات</string>
     <string name="gen_save_device">حفظ في الجهاز</string>
     <string name="gen_saved_device">تم الحفظ في Pictures/DualWallpaper</string>
     <string name="gen_save_failed">تعذّر الحفظ</string>
@@ -79,7 +73,17 @@
     <string name="style_discs">أقراص</string>
     <string name="style_glass">زجاج</string>
     <string name="style_ribbons">شرائط</string>
-    <string name="style_sun">شمس</string>
     <string name="gen_shape_types">أنواع الأشكال</string>
     <string name="gen_shapes_default">الافتراضي</string>
+    <string name="style_arches">أقواس</string>
+    <string name="style_dots">نقاط</string>
+    <string name="style_flow">خيوط</string>
+    <string name="style_pills">كبسولات</string>
+    <string name="import_label">DualWallpaper (نهاري / ليلي)</string>
+    <string name="import_title">تعيين كخلفية</string>
+    <string name="import_light">خلفية النهار</string>
+    <string name="import_dark">خلفية الليل</string>
+    <string name="import_both">الاثنين</string>
+    <string name="import_failed">تعذّر فتح الصورة</string>
+    <string name="cancel">إلغاء</string>
 </resources>

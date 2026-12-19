@@ -113,6 +113,20 @@ private fun hslColor(h: Float, s: Float, l: Float): Color =
 private fun styleFromName(name: String): GenStyle? =
     GenStyle.values().firstOrNull { it.name == name }
 
+/** Number of shapes the user last chose for [target] (or the style's default). */
+private fun savedCount(context: android.content.Context, target: GenStyle): Int {
+    val sp = Generator.spec(target)
+    return (Store.styleCount(context, target.name) ?: sp.default).coerceIn(sp.min, sp.max)
+}
+
+/** Shape types the user last chose for [target] (or the style's default). */
+private fun savedKinds(context: android.content.Context, target: GenStyle): List<ShapeKind> {
+    val parsed = (Store.styleShapes(context, target.name) ?: "").split(",").mapNotNull { name ->
+        ShapeKind.values().firstOrNull { it.name == name }
+    }
+    return if (parsed.isEmpty()) Generator.defaultKinds(target) else parsed
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GeneratorScreen(onBack: () -> Unit) {
@@ -127,16 +141,11 @@ fun GeneratorScreen(onBack: () -> Unit) {
     val initialStyle = remember { styleFromName(saved.style) }
     val initialSeed = remember { System.nanoTime() }
     val initialCount = remember {
-        val sp = Generator.spec(initialStyle ?: Generator.resolveStyle(null, initialSeed))
-        saved.count.coerceIn(sp.min, sp.max)
+        savedCount(context, initialStyle ?: Generator.resolveStyle(null, initialSeed))
     }
 
     val initialKinds = remember {
-        val resolved = initialStyle ?: Generator.resolveStyle(null, initialSeed)
-        val parsed = saved.shapes.split(",").mapNotNull { name ->
-            ShapeKind.values().firstOrNull { it.name == name }
-        }
-        if (parsed.isEmpty()) Generator.defaultKinds(resolved) else parsed
+        savedKinds(context, initialStyle ?: Generator.resolveStyle(null, initialSeed))
     }
 
     var hue by remember { mutableFloatStateOf(saved.hue) }
@@ -220,8 +229,8 @@ fun GeneratorScreen(onBack: () -> Unit) {
         if (style == null) {
             val after = Generator.resolveStyle(null, newSeed)
             if (after != resolvedStyle) {
-                newCount = Generator.spec(after).default
-                newKinds = Generator.defaultKinds(after)
+                newCount = savedCount(context, after)
+                newKinds = savedKinds(context, after)
             }
         }
         val p = Params(hue, sat, style, newSeed, newCount, newKinds)
@@ -371,9 +380,8 @@ fun GeneratorScreen(onBack: () -> Unit) {
                             onClick = {
                                 style = option
                                 val target = option ?: Generator.resolveStyle(null, seed)
-                                val sp = Generator.spec(target)
-                                count = if (option != null) sp.default else shownCount.coerceIn(sp.min, sp.max)
-                                kinds = Generator.defaultKinds(target)
+                                count = savedCount(context, target)
+                                kinds = savedKinds(context, target)
                             },
                             label = { Text(stringResource(styleLabel(option))) }
                         )
@@ -395,7 +403,11 @@ fun GeneratorScreen(onBack: () -> Unit) {
                 }
                 Slider(
                     value = shownCount.toFloat(),
-                    onValueChange = { count = it.roundToInt() },
+                    onValueChange = {
+                        val v = it.roundToInt()
+                        count = v
+                        Store.saveStyleCount(context, resolvedStyle.name, v)
+                    },
                     valueRange = countSpec.min.toFloat()..countSpec.max.toFloat()
                 )
 
@@ -407,7 +419,10 @@ fun GeneratorScreen(onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(stringResource(R.string.gen_shape_types), style = MaterialTheme.typography.labelLarge)
-                        TextButton(onClick = { kinds = Generator.defaultKinds(resolvedStyle) }) {
+                        TextButton(onClick = {
+                            kinds = Generator.defaultKinds(resolvedStyle)
+                            Store.saveStyleShapes(context, resolvedStyle.name, null)
+                        }) {
                             Text(stringResource(R.string.gen_shapes_default))
                         }
                     }
@@ -422,7 +437,10 @@ fun GeneratorScreen(onBack: () -> Unit) {
                                 onClick = {
                                     val next = if (kind in kinds) kinds - kind
                                     else (kinds + kind).sortedBy { it.ordinal }
-                                    if (next.isNotEmpty()) kinds = next
+                                    if (next.isNotEmpty()) {
+                                        kinds = next
+                                        Store.saveStyleShapes(context, resolvedStyle.name, next.joinToString(",") { it.name })
+                                    }
                                 }
                             )
                         }
@@ -588,7 +606,6 @@ private fun styleLabel(style: GenStyle?): Int = when (style) {
     GenStyle.RINGS -> R.string.style_rings
     GenStyle.SHAPES -> R.string.style_shapes
     GenStyle.BANDS -> R.string.style_bands
-    GenStyle.MOSAIC -> R.string.style_mosaic
     GenStyle.ORGANIC -> R.string.style_organic
     GenStyle.AURORA -> R.string.style_aurora
     GenStyle.TILES -> R.string.style_tiles
@@ -599,7 +616,10 @@ private fun styleLabel(style: GenStyle?): Int = when (style) {
     GenStyle.DISCS -> R.string.style_discs
     GenStyle.GLASS -> R.string.style_glass
     GenStyle.RIBBONS -> R.string.style_ribbons
-    GenStyle.SUN -> R.string.style_sun
+    GenStyle.ARCHES -> R.string.style_arches
+    GenStyle.DOTS -> R.string.style_dots
+    GenStyle.FLOW -> R.string.style_flow
+    GenStyle.PILLS -> R.string.style_pills
 }
 
 /** Tile that shows one Material-style shape and toggles it on / off. */

@@ -16,7 +16,7 @@
     <string name="wallpaper_saved">Wallpaper saved</string>
     <string name="save_failed">Could not save the image</string>
     <string name="about_title">About</string>
-    <string name="about_body">DualWallpaper switches the Lock screen and Home screen wallpaper automatically when the device theme changes between Light and Dark.\n\nIt uses no wake locks and no alarms, so it does not affect deep sleep.</string>
+    <string name="about_body">DualWallpaper switches the Lock screen and Home screen wallpaper automatically when the device theme changes between Light and Dark.\n\nIt uses no wake locks and no alarms, so it does not affect deep sleep.\n\nTip: in any gallery app choose Share (or Set as) and pick DualWallpaper to use an image as the Light or Dark wallpaper.</string>
     <string name="version_format">Version %1$s</string>
     <string name="close">Close</string>
     <string name="back">Back</string>
@@ -30,7 +30,6 @@
     <string name="gen_style">Style</string>
     <string name="style_random">Random</string>
     <string name="style_blobs">Blobs</string>
-    <string name="style_waves">Waves</string>
     <string name="style_rings">Rings</string>
     <string name="style_shapes">Shapes</string>
     <string name="style_bands">Bands</string>
@@ -45,17 +44,12 @@
     <string name="gen_prev">Previous wallpaper</string>
     <string name="gen_next">Next wallpaper</string>
     <string name="style_organic">Organic</string>
-    <string name="style_petals">Petals</string>
     <string name="style_aurora">Aurora</string>
     <string name="style_tiles">Tiles</string>
     <string name="style_contour">Contour</string>
     <string name="style_pastel">Pastel</string>
     <string name="style_grain">Grain</string>
     <string name="style_edge">Edges</string>
-    <string name="style_cards">Cards</string>
-    <string name="style_mosaic">Mosaic</string>
-    <string name="style_nested">Nested</string>
-    <string name="style_confetti">Confetti</string>
     <string name="gen_save_device">Save to device</string>
     <string name="gen_saved_device">Saved to Pictures/DualWallpaper</string>
     <string name="gen_save_failed">Could not save</string>
@@ -79,7 +73,17 @@
     <string name="style_discs">Discs</string>
     <string name="style_glass">Glass</string>
     <string name="style_ribbons">Ribbons</string>
-    <string name="style_sun">Sun</string>
     <string name="gen_shape_types">Types of shapes</string>
     <string name="gen_shapes_default">Default</string>
+    <string name="style_arches">Arches</string>
+    <string name="style_dots">Dots</string>
+    <string name="style_flow">Flow</string>
+    <string name="style_pills">Pills</string>
+    <string name="import_label">DualWallpaper (Light / Dark)</string>
+    <string name="import_title">Set as wallpaper</string>
+    <string name="import_light">Light wallpaper</string>
+    <string name="import_dark">Dark wallpaper</string>
+    <string name="import_both">Both</string>
+    <string name="import_failed">Could not open the image</string>
+    <string name="cancel">Cancel</string>
 </resources>
