@@ -86,4 +86,27 @@
     <string name="import_both">Both</string>
     <string name="import_failed">Could not open the image</string>
     <string name="cancel">Cancel</string>
+    <string name="live">Live</string>
+    <string name="live_service_label">Sky (DualWallpaper)</string>
+    <string name="live_hint">A live wallpaper whose colors follow the sun at your location: sunrise, day, sunset and a night sky with small stars. It only draws while the screen is on.</string>
+    <string name="live_time">Preview time: %1$s</string>
+    <string name="live_now">Now</string>
+    <string name="live_styles">Styles</string>
+    <string name="live_horizon">Horizon</string>
+    <string name="live_hills">Hills</string>
+    <string name="live_ocean">Ocean</string>
+    <string name="live_abstract">Abstract</string>
+    <string name="live_set">Set as live wallpaper</string>
+    <string name="live_active">The live wallpaper is active.</string>
+    <string name="live_back">Back to Light / Dark wallpapers</string>
+    <string name="live_back_failed">Choose a Light and a Dark wallpaper first</string>
+    <string name="live_open_failed">Could not open the live wallpaper picker</string>
+    <string name="live_location">Location</string>
+    <string name="live_location_saved">%1$s, %2$s</string>
+    <string name="live_location_approx">Approximate (from the time zone)</string>
+    <string name="live_update_location">Update location</string>
+    <string name="live_location_updated">Location updated</string>
+    <string name="live_location_failed">Could not get the location</string>
+    <string name="live_sun_times">Sunrise %1$s  ·  Sunset %2$s</string>
+    <string name="live_no_sun">The sun does not rise or set today here</string>
 </resources>

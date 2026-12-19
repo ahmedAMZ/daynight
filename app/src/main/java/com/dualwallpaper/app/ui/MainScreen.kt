@@ -88,7 +88,8 @@ fun MainScreen(onOpenGenerator: () -> Unit, onOpenLibrary: () -> Unit) {
     var pickFor by remember { mutableStateOf(Mode.LIGHT) }
 
     val deviceDark = isSystemInDarkTheme()
-    val mode = if (tab == 0) Mode.LIGHT else Mode.DARK
+    val live = tab == 2
+    val mode = if (tab == 1) Mode.DARK else Mode.LIGHT
 
     fun setEnabled(value: Boolean) {
         enabled = value
@@ -246,6 +247,9 @@ fun MainScreen(onOpenGenerator: () -> Unit, onOpenLibrary: () -> Unit) {
 
         Spacer(Modifier.height(20.dp))
 
+        if (live) {
+            LiveSection()
+        } else {
         // Preview (same wallpaper for Lock screen and Home screen)
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Card(
@@ -320,6 +324,8 @@ fun MainScreen(onOpenGenerator: () -> Unit, onOpenLibrary: () -> Unit) {
             }
         }
 
+        }
+
         Spacer(Modifier.height(20.dp))
 
         Row(
@@ -343,7 +349,7 @@ fun MainScreen(onOpenGenerator: () -> Unit, onOpenLibrary: () -> Unit) {
         Spacer(Modifier.height(20.dp))
 
         // Trigger info card
-        Surface(
+        if (!live) Surface(
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
             modifier = Modifier.fillMaxWidth()
@@ -444,7 +450,7 @@ fun MainScreen(onOpenGenerator: () -> Unit, onOpenLibrary: () -> Unit) {
 
 @Composable
 private fun ModeTabs(selected: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf(R.string.light, R.string.dark)
+    val labels = listOf(R.string.light, R.string.dark, R.string.live)
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainer,

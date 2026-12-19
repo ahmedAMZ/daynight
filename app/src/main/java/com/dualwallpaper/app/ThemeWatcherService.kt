@@ -93,6 +93,8 @@ class ThemeWatcherService : Service() {
     private fun applyIfNeeded(config: Configuration?) {
         val ctx = applicationContext
         if (!Store.isEnabled(ctx)) return
+        // our live wallpaper is showing: leave it alone (it has its own sky colors)
+        if (SkyStore.isActive(ctx)) return
         val mode = Store.currentMode(config ?: resources.configuration)
         if (Store.lastApplied(ctx) == mode.key) return
         Applier.apply(ctx, mode)

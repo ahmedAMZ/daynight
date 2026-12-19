@@ -131,7 +131,7 @@ object Store {
     fun saveFromUri(context: Context, uri: Uri, mode: Mode): Boolean {
         return try {
             val (w, h) = Images.screenSize(context)
-            val bitmap = Images.decodeCover(context, uri, w, h) ?: return false
+            val bitmap = Images.decodeWallpaper(context, uri, w, h) ?: return false
             val ok = saveBitmap(context, mode, bitmap)
             bitmap.recycle()
             ok

@@ -42,6 +42,12 @@ object Backup {
                 val shapes = JSONObject()
                 for ((style, value) in Store.allStyleShapes(context)) shapes.put(style, value)
                 settings.put("styleShapes", shapes)
+                settings.put("skyPreset", SkyStore.preset(context))
+                if (SkyStore.hasLocation(context)) {
+                    val loc = SkyStore.location(context)
+                    settings.put("skyLat", loc.first)
+                    settings.put("skyLon", loc.second)
+                }
                 putBytes(zip, "settings.json", settings.toString().toByteArray(Charsets.UTF_8))
 
                 for (mode in Mode.values()) {
@@ -104,6 +110,10 @@ object Backup {
             json.optInt("genCount", 8),
             json.optString("genShapes", "")
         )
+        SkyStore.setPreset(context, json.optInt("skyPreset", 0))
+        if (json.has("skyLat") && json.has("skyLon")) {
+            SkyStore.setLocation(context, json.optDouble("skyLat", 30.0), json.optDouble("skyLon", 31.0))
+        }
         Store.clearStyleConfig(context)
         json.optJSONObject("styleCounts")?.let { counts ->
             for (style in counts.keys()) Store.saveStyleCount(context, style, counts.optInt(style, 0))

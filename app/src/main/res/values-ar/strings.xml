@@ -86,4 +86,27 @@
     <string name="import_both">الاثنين</string>
     <string name="import_failed">تعذّر فتح الصورة</string>
     <string name="cancel">إلغاء</string>
+    <string name="live">حيّة</string>
+    <string name="live_service_label">السماء (DualWallpaper)</string>
+    <string name="live_hint">خلفية حيّة تتغير ألوانها مع الشمس حسب موقعك: شروق ونهار وغروب وليل بنجوم صغيرة. ترسم فقط أثناء تشغيل الشاشة.</string>
+    <string name="live_time">وقت المعاينة: %1$s</string>
+    <string name="live_now">الآن</string>
+    <string name="live_styles">الأنماط</string>
+    <string name="live_horizon">الأفق</string>
+    <string name="live_hills">التلال</string>
+    <string name="live_ocean">المحيط</string>
+    <string name="live_abstract">تجريدي</string>
+    <string name="live_set">تعيين كخلفية حيّة</string>
+    <string name="live_active">الخلفية الحيّة مفعّلة.</string>
+    <string name="live_back">العودة لخلفيات النهاري / الليلي</string>
+    <string name="live_back_failed">اختر خلفية نهارية وأخرى ليلية أولاً</string>
+    <string name="live_open_failed">تعذّر فتح اختيار الخلفية الحيّة</string>
+    <string name="live_location">الموقع</string>
+    <string name="live_location_saved">%1$s، %2$s</string>
+    <string name="live_location_approx">تقريبي (من المنطقة الزمنية)</string>
+    <string name="live_update_location">تحديث الموقع</string>
+    <string name="live_location_updated">تم تحديث الموقع</string>
+    <string name="live_location_failed">تعذّر الحصول على الموقع</string>
+    <string name="live_sun_times">الشروق %1$s  ·  الغروب %2$s</string>
+    <string name="live_no_sun">لا تشرق الشمس ولا تغرب اليوم هنا</string>
 </resources>

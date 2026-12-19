@@ -35,23 +35,25 @@ class CountSpec(val min: Int, val max: Int, val default: Int)
 private class Palette(private val hue: Float, private val sat: Float, val dark: Boolean) {
     private val lights: FloatArray =
         if (dark) floatArrayOf(0.12f, 0.18f, 0.26f, 0.38f, 0.54f)
-        else floatArrayOf(0.92f, 0.86f, 0.78f, 0.67f, 0.55f)
+        else floatArrayOf(0.86f, 0.80f, 0.72f, 0.62f, 0.52f)
     private val sats: FloatArray = floatArrayOf(0.50f, 0.60f, 0.70f, 0.82f, 0.90f)
     private val neutralLights: FloatArray =
         if (dark) floatArrayOf(0.16f, 0.24f, 0.34f, 0.50f, 0.70f)
-        else floatArrayOf(0.90f, 0.80f, 0.68f, 0.50f, 0.30f)
+        else floatArrayOf(0.84f, 0.75f, 0.64f, 0.48f, 0.30f)
 
-    val bg: Int = hsl(0f, sat * 0.5f, if (dark) 0.07f else 0.95f)
+    val bg: Int = if (dark) hsl(0f, sat * 0.5f, 0.07f) else hsl(0f, 0.25f + sat * 0.40f, 0.89f)
     /** Strong neutral that contrasts with the background (charcoal on light, cream on dark). */
     val ink: Int = hsl(0f, sat * 0.25f, if (dark) 0.93f else 0.14f)
+    /** Tinted dark color used for soft drop shadows on the light variant. */
+    val deepShadow: Int = hsl(0f, 0.45f + sat * 0.25f, 0.22f)
     /** Bright edge highlight used by the 3D petals. */
-    val rim: Int = hsl(0f, sat * 0.25f, if (dark) 0.88f else 0.97f)
+    val rim: Int = hsl(0f, if (dark) sat * 0.25f else 0.30f + sat * 0.30f, if (dark) 0.88f else 0.93f)
     /** Hazy backdrop of the aurora style. */
     val haze: Int = hsl(0f, sat * 0.45f, if (dark) 0.10f else 0.74f)
     /** Muted slate backdrop. */
-    val slate: Int = hsl(0f, sat * 0.30f, if (dark) 0.20f else 0.80f)
+    val slate: Int = hsl(0f, sat * 0.30f, if (dark) 0.20f else 0.76f)
     /** Saturated field color for flat compositions. */
-    val field: Int = hsl(0f, sat * 0.60f, if (dark) 0.18f else 0.93f)
+    val field: Int = if (dark) hsl(0f, sat * 0.60f, 0.18f) else hsl(0f, 0.25f + sat * 0.45f, 0.87f)
 
     /** Backdrop of lightness [l] tinted with the seed hue (so it is never pure white). */
     fun soft(l: Float, s: Float): Int = hsl(0f, sat * s, l)
@@ -194,7 +196,8 @@ object Generator {
         cx: Float, cy: Float, radius: Float, rotation: Float,
         color: Int, color2: Int,
         sx: Float = 1f, sy: Float = 1f,
-        outline: Int = 0, outlineWidth: Float = 0f
+        outline: Int = 0, outlineWidth: Float = 0f,
+        shadowRadius: Float = 0f, shadowDy: Float = 0f, shadowColor: Int = 0
     ) {
         c.save()
         c.translate(cx, cy)
@@ -208,7 +211,9 @@ object Generator {
         }
         paint.pathEffect = Shapes.effect(kind, radius)
         val path = Shapes.path(kind, radius)
+        if (shadowRadius > 0f) paint.setShadowLayer(shadowRadius, 0f, shadowDy, shadowColor)
         c.drawPath(path, paint)
+        if (shadowRadius > 0f) paint.clearShadowLayer()
         if (outline != 0) {
             paint.shader = null
             paint.style = Paint.Style.STROKE
@@ -423,10 +428,18 @@ object Generator {
      * Outer layers fade into a tinted (never white) backdrop, every layer has a hairline edge.
      */
     private fun contour(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int, pool: Array<ShapeKind>) {
-        val top = if (pal.dark) pal.bg else pal.soft(0.90f, 0.62f)
-        val bottom = if (pal.dark) pal.tone(0) else pal.soft(0.85f, 0.66f)
+        val top = if (pal.dark) pal.bg else pal.tone(0)
+        val bottom = if (pal.dark) pal.tone(0) else ColorUtils.blendARGB(pal.tone(1), pal.bg, 0.3f)
         val paint = newPaint()
-        paint.shader = LinearGradient(0f, 0f, 0f, h, top, bottom, Shader.TileMode.CLAMP)
+        paint.shader = LinearGradient(0f, 0f, w * 0.35f, h, top, bottom, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w, h, paint)
+        // soft colored glow in the middle so the backdrop is never flat
+        val glow = ColorUtils.blendARGB(pal.tone(2, 20f), top, 0.4f)
+        paint.shader = RadialGradient(
+            w * 0.5f, h * 0.5f, h * 0.55f,
+            ColorUtils.setAlphaComponent(glow, if (pal.dark) 120 else 150),
+            ColorUtils.setAlphaComponent(glow, 0), Shader.TileMode.CLAMP
+        )
         c.drawRect(0f, 0f, w, h, paint)
         paint.shader = null
 
@@ -451,10 +464,16 @@ object Generator {
                 val f = (k.toFloat() / n).pow(0.8f)
                 var color = ColorUtils.blendARGB(inner, outer, f)
                 if (k == 0) color = ColorUtils.blendARGB(color, pal.accent(g), 0.35f)
+                // diagonal gradient inside every layer: lit corner -> deeper corner
+                val lit = ColorUtils.blendARGB(color, pal.rim, if (pal.dark) 0.10f else 0.22f)
+                val deep = ColorUtils.blendARGB(color, if (pal.dark) pal.bg else pal.ink, if (pal.dark) 0.35f else 0.14f)
+                val radius = base + k * step
                 drawShape(
-                    c, paint, layerKind, cx, cy, base + k * step, k * twist,
-                    color, ColorUtils.blendARGB(color, top, 0.25f),
-                    1f, 1f, edge, edgeWidth
+                    c, paint, layerKind, cx, cy, radius, k * twist,
+                    lit, deep,
+                    1f, 1f, edge, edgeWidth,
+                    radius * 0.05f + step * 0.5f, step * 0.35f,
+                    ColorUtils.setAlphaComponent(if (pal.dark) 0xFF000000.toInt() else pal.deepShadow, if (pal.dark) 150 else 90)
                 )
             }
         }
