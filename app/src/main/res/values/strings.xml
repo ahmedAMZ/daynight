@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DualWallpaper</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="light">Light</string>
+    <string name="dark">Dark</string>
+    <string name="lock_and_home">Lock screen + Home screen</string>
+    <string name="no_wallpaper">No wallpaper selected</string>
+    <string name="choose_image">Choose image</string>
+    <string name="generate">Generate</string>
+    <string name="trigger">Trigger</string>
+    <string name="device_theme">Device theme</string>
+    <string name="current_theme_light">Current theme: Light</string>
+    <string name="current_theme_dark">Current theme: Dark</string>
+    <string name="wallpaper_saved">Wallpaper saved</string>
+    <string name="save_failed">Could not save the image</string>
+    <string name="about_title">About</string>
+    <string name="about_body">DualWallpaper switches the Lock screen and Home screen wallpaper automatically when the device theme changes between Light and Dark.\n\nIt uses no wake locks and no alarms, so it does not affect deep sleep.</string>
+    <string name="version_format">Version %1$s</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="notif_channel">Theme watcher</string>
+    <string name="notif_title">DualWallpaper is on</string>
+    <string name="notif_text">Switching the wallpaper with the device theme</string>
+    <string name="generator_title">Generate wallpapers</string>
+    <string name="gen_color">Color</string>
+    <string name="gen_hue">Hue</string>
+    <string name="gen_saturation">Saturation</string>
+    <string name="gen_style">Style</string>
+    <string name="style_random">Random</string>
+    <string name="style_blobs">Blobs</string>
+    <string name="style_waves">Waves</string>
+    <string name="style_rings">Rings</string>
+    <string name="style_shapes">Shapes</string>
+    <string name="style_bands">Bands</string>
+    <string name="gen_shuffle">Shuffle</string>
+    <string name="gen_use">Use as wallpapers</string>
+    <string name="gen_applied">Light and Dark wallpapers saved and applied</string>
+    <string name="gen_applied_off_hint">Turn the app on to switch automatically</string>
+    <string name="gen_failed">Could not generate the wallpapers</string>
+</resources>

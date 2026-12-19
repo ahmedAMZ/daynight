@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DualWallpaper</string>
+    <string name="on">تشغيل</string>
+    <string name="off">إيقاف</string>
+    <string name="light">نهاري</string>
+    <string name="dark">ليلي</string>
+    <string name="lock_and_home">شاشة القفل + الشاشة الرئيسية</string>
+    <string name="no_wallpaper">لم يتم اختيار خلفية</string>
+    <string name="choose_image">اختيار صورة</string>
+    <string name="generate">توليد خلفيات</string>
+    <string name="trigger">المُشغّل</string>
+    <string name="device_theme">ثيم الجهاز</string>
+    <string name="current_theme_light">الثيم الحالي: نهاري</string>
+    <string name="current_theme_dark">الثيم الحالي: ليلي</string>
+    <string name="wallpaper_saved">تم حفظ الخلفية</string>
+    <string name="save_failed">تعذّر حفظ الصورة</string>
+    <string name="about_title">عن التطبيق</string>
+    <string name="about_body">يبدّل DualWallpaper خلفية شاشة القفل والشاشة الرئيسية تلقائياً عند تغيّر ثيم الجهاز بين النهاري والليلي.\n\nلا يستخدم Wake Lock ولا منبهات، فلا يؤثر على وضع Deep Sleep.</string>
+    <string name="version_format">الإصدار %1$s</string>
+    <string name="close">إغلاق</string>
+    <string name="back">رجوع</string>
+    <string name="notif_channel">مراقبة الثيم</string>
+    <string name="notif_title">DualWallpaper يعمل</string>
+    <string name="notif_text">تبديل الخلفية مع ثيم الجهاز</string>
+    <string name="generator_title">توليد خلفيات</string>
+    <string name="gen_color">اللون</string>
+    <string name="gen_hue">درجة اللون</string>
+    <string name="gen_saturation">التشبّع</string>
+    <string name="gen_style">الشكل</string>
+    <string name="style_random">عشوائي</string>
+    <string name="style_blobs">فقاعات</string>
+    <string name="style_waves">موجات</string>
+    <string name="style_rings">حلقات</string>
+    <string name="style_shapes">أشكال</string>
+    <string name="style_bands">أشرطة</string>
+    <string name="gen_shuffle">توليد جديد</string>
+    <string name="gen_use">استخدام كخلفيات</string>
+    <string name="gen_applied">تم حفظ الخلفيتين (نهاري وليلي) وتطبيق الخلفية المناسبة</string>
+    <string name="gen_applied_off_hint">فعّل التطبيق ليبدّل الخلفية تلقائياً</string>
+    <string name="gen_failed">تعذّر توليد الخلفيات</string>
+</resources>

@@ -1,0 +1,81 @@
+package com.dualwallpaper.app
+
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import java.io.File
+import java.io.FileOutputStream
+
+enum class Mode(val key: String) {
+    LIGHT("light"),
+    DARK("dark")
+}
+
+object Store {
+    private const val PREFS = "dualwallpaper"
+    private const val KEY_ENABLED = "enabled"
+    private const val KEY_LAST_APPLIED = "last_applied"
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, false)
+
+    fun setEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+    }
+
+    fun lastApplied(context: Context): String? = prefs(context).getString(KEY_LAST_APPLIED, null)
+
+    fun setLastApplied(context: Context, mode: Mode?) {
+        prefs(context).edit().putString(KEY_LAST_APPLIED, mode?.key).apply()
+    }
+
+    fun currentMode(config: Configuration): Mode =
+        if ((config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES) {
+            Mode.DARK
+        } else {
+            Mode.LIGHT
+        }
+
+    fun file(context: Context, mode: Mode): File =
+        File(context.applicationContext.filesDir, "wallpaper_${mode.key}.jpg")
+
+    fun saveBitmap(context: Context, mode: Mode, bitmap: Bitmap): Boolean {
+        return try {
+            val tmp = File(context.applicationContext.filesDir, "wallpaper_${mode.key}.tmp")
+            FileOutputStream(tmp).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+            }
+            tmp.renameTo(file(context, mode))
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    fun saveFromUri(context: Context, uri: Uri, mode: Mode): Boolean {
+        return try {
+            val (w, h) = Images.screenSize(context)
+            val bitmap = Images.decodeCover(context, uri, w, h) ?: return false
+            val ok = saveBitmap(context, mode, bitmap)
+            bitmap.recycle()
+            ok
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    /** Small decoded copy of the stored wallpaper for on-screen preview. */
+    fun loadPreview(context: Context, mode: Mode, maxWidth: Int): Bitmap? {
+        val f = file(context, mode)
+        if (!f.exists()) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.absolutePath, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= maxWidth) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return BitmapFactory.decodeFile(f.absolutePath, opts)
+    }
+}

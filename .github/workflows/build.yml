@@ -1,0 +1,93 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "Android SDK: $SDK"
+          SDKMANAGER="$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager | head -n 1)"
+          echo "sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Read version
+        id: ver
+        run: |
+          NAME="$(grep '^VERSION_NAME=' version.properties | cut -d= -f2 | tr -d '\r ')"
+          CODE="$(grep '^VERSION_CODE=' version.properties | cut -d= -f2 | tr -d '\r ')"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "Version: $NAME ($CODE)"
+
+      - name: Build release APK
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace assembleRelease 2>&1 | tee build.log
+
+      - name: Show errors in summary
+        if: failure()
+        run: |
+          {
+            echo "## Build failed"
+            echo '```'
+            grep -E "What went wrong|e: file://|ERROR" -A3 build.log | head -n 150 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk "DualWallpaper-v${{ steps.ver.outputs.name }}.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DualWallpaper-v${{ steps.ver.outputs.name }}
+          path: DualWallpaper-v${{ steps.ver.outputs.name }}.apk
+
+      - name: Create GitHub Release (once per version)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.ver.outputs.name }}
+        run: |
+          TAG="v$NAME"
+          APK="DualWallpaper-v$NAME.apk"
+          awk -v v="$NAME" '$1=="##" && $2==v {f=1; next} $1=="##" {f=0} f' CHANGELOG.md > release_notes.txt
+          if [ ! -s release_notes.txt ]; then echo "DualWallpaper v$NAME" > release_notes.txt; fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "Release $TAG already exists - bump version.properties to publish a new one."
+            echo "Release $TAG already exists. Bump version.properties for a new release." >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh release create "$TAG" "$APK" --title "DualWallpaper v$NAME" --notes-file release_notes.txt --target "$GITHUB_SHA"
+          fi
