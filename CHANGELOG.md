@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.1
+- The On / Off switch is now a compact pill with a power icon in the top bar.
+
 ## 1.5.0
 - New: Live wallpaper tab (third tab next to Light / Dark). A sky whose colors follow the sun at your location: sunrise, day, sunset and a night sky with small twinkling stars and a moon. 4 styles to choose from (Horizon, Hills, Ocean, Abstract), a time-of-day preview slider, sunrise / sunset times and an "Update location" button (coarse location, asked only when you press it).
 - The live wallpaper only draws while the screen is on, no wake locks and no alarms. While it is active the Light / Dark switcher leaves it alone; "Back to Light / Dark wallpapers" restores them.

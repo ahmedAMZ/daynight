@@ -10,7 +10,14 @@ import java.util.Locale
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -197,51 +204,25 @@ fun MainScreen(onOpenGenerator: () -> Unit, onOpenLibrary: () -> Unit) {
         ) {
             Text(
                 text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineLarge,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 8.dp)
             )
-            IconButton(onClick = { showAbout = true }) {
-                Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = stringResource(R.string.about_title)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PowerPill(
+                    enabled = enabled,
+                    onClick = { if (enabled) setEnabled(false) else requestEnable() }
                 )
+                IconButton(onClick = { showAbout = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = stringResource(R.string.about_title)
+                    )
+                }
             }
         }
 
-        Spacer(Modifier.height(20.dp))
-
-        // On / Off
-        Surface(
-            shape = RoundedCornerShape(36.dp),
-            color = if (enabled) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(96.dp)
-                .clip(RoundedCornerShape(36.dp))
-                .clickable { if (enabled) setEnabled(false) else requestEnable() }
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 28.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = stringResource(if (enabled) R.string.on else R.string.off),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (enabled) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Switch(
-                    checked = enabled,
-                    onCheckedChange = { if (it) requestEnable() else setEnabled(false) }
-                )
-            }
-        }
-
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(12.dp))
 
         ModeTabs(selected = tab, onSelect = { tab = it })
 
@@ -480,6 +461,55 @@ private fun ModeTabs(selected: Int, onSelect: (Int) -> Unit) {
                     )
                 }
             }
+        }
+    }
+}
+
+/** Compact On / Off pill with a power icon (shown in the header). */
+@Composable
+private fun PowerPill(enabled: Boolean, onClick: () -> Unit) {
+    val container = if (enabled) MaterialTheme.colorScheme.primaryContainer
+    else MaterialTheme.colorScheme.surfaceContainerHigh
+    val content = if (enabled) MaterialTheme.colorScheme.onPrimaryContainer
+    else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        shape = CircleShape,
+        color = container,
+        modifier = Modifier
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 22.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Canvas(modifier = Modifier.size(22.dp)) {
+                val stroke = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+                val inset = 2.dp.toPx()
+                drawArc(
+                    color = content,
+                    startAngle = -55f,
+                    sweepAngle = 290f,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset * 1.6f),
+                    size = Size(this.size.width - inset * 2, this.size.height - inset * 2),
+                    style = stroke
+                )
+                drawLine(
+                    color = content,
+                    start = Offset(this.size.width / 2f, 1.dp.toPx()),
+                    end = Offset(this.size.width / 2f, this.size.height * 0.46f),
+                    strokeWidth = 2.4.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(if (enabled) R.string.on else R.string.off),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = content
+            )
         }
     }
 }
