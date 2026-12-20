@@ -119,6 +119,4 @@
     <string name="color_cancel">Cancel</string>
     <string name="style_ornament">Islamic ornament</string>
     <string name="style_ripples">Ripples</string>
-    <string name="style_layers">Layers</string>
-    <string name="style_arc">Arc</string>
 </resources>

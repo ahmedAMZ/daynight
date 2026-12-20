@@ -660,8 +660,6 @@ private fun styleLabel(style: GenStyle?): Int = when (style) {
     GenStyle.FLOW -> R.string.style_flow
     GenStyle.ORNAMENT -> R.string.style_ornament
     GenStyle.RIPPLES -> R.string.style_ripples
-    GenStyle.LAYERS -> R.string.style_layers
-    GenStyle.ARC -> R.string.style_arc
 }
 
 /** Tile that shows one Material-style shape and toggles it on / off. */

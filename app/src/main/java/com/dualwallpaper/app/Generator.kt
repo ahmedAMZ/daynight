@@ -26,7 +26,7 @@ import kotlin.random.Random
 
 enum class GenStyle {
     BLOBS, SHAPES, ORGANIC, AURORA, TILES, CONTOUR, PASTEL, EDGE, GLASS, FLOW,
-    ORNAMENT, RIPPLES, LAYERS, ARC
+    ORNAMENT, RIPPLES
 }
 
 /** Allowed range and default for the "number of shapes" slider of a style. */
@@ -97,8 +97,6 @@ object Generator {
         GenStyle.FLOW -> CountSpec(6, 40, 18)
         GenStyle.ORNAMENT -> CountSpec(2, 8, 4)
         GenStyle.RIPPLES -> CountSpec(8, 48, 24)
-        GenStyle.LAYERS -> CountSpec(3, 8, 5)
-        GenStyle.ARC -> CountSpec(1, 10, 4)
     }
 
     /** Shapes a style draws by default (empty = the style does not use shape types). */
@@ -160,8 +158,6 @@ object Generator {
             GenStyle.FLOW -> flow(canvas, w, h, palette, rnd, n)
             GenStyle.ORNAMENT -> ornament(canvas, w, h, palette, rnd, n)
             GenStyle.RIPPLES -> ripples(canvas, w, h, palette, rnd, n)
-            GenStyle.LAYERS -> layers(canvas, w, h, palette, rnd, n)
-            GenStyle.ARC -> arc(canvas, w, h, palette, rnd, n)
         }
         return bitmap
     }
@@ -586,15 +582,15 @@ object Generator {
         c.drawRect(0f, 0f, w, h, paint)
     }
 
-    /** Many thin lines drifting like silk threads. */
+    /** Flowing ribbons of medium-thick colored lines: one harmonious ramp, with a warm touch at one end. */
     private fun flow(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
         val paint = newPaint()
         paint.shader = LinearGradient(0f, 0f, w, h, pal.bg, pal.tone(0), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w, h, paint)
-        paint.shader = null
+        val density = ((n - 6) / 34f).coerceIn(0f, 1f)
         paint.style = Paint.Style.STROKE
         paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeWidth = max(1.4f, w * 0.0026f)
+        paint.strokeWidth = w * lerp(0.0085f, 0.0045f, density)
         val centerY = h * (0.35f + 0.3f * rnd.nextFloat())
         val bandH = h * (0.22f + 0.12f * rnd.nextFloat())
         val amp = h * (0.05f + 0.05f * rnd.nextFloat())
@@ -615,11 +611,21 @@ object Generator {
                 val y = centerY + spread + tilt * (u - 0.5f) + wave
                 if (s == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
-            val color = ColorUtils.blendARGB(pal.tone(2, shift), pal.tone(4, shift), t)
-            val alpha = (70 + 150 * sin(PI.toFloat() * t)).roundToInt().coerceIn(40, 255)
-            paint.color = ColorUtils.setAlphaComponent(color, alpha)
+            // neighbouring lines move gently through the hue wheel, so the band reads as one gradient
+            val hs = shift + lerp(-28f, 28f, t)
+            val mid = sin(PI.toFloat() * t)
+            val base = ColorUtils.blendARGB(pal.tone(2, hs), pal.tone(4, hs), 0.3f + 0.5f * mid)
+            val left = ColorUtils.blendARGB(base, pal.tone(1, hs - 18f), 0.4f)
+            val right = ColorUtils.blendARGB(base, pal.accent(0), 0.28f)
+            val alpha = (150 + 100 * mid).roundToInt().coerceIn(120, 255)
+            paint.shader = LinearGradient(
+                0f, 0f, w, 0f,
+                ColorUtils.setAlphaComponent(left, alpha), ColorUtils.setAlphaComponent(right, alpha),
+                Shader.TileMode.CLAMP
+            )
             c.drawPath(path, paint)
         }
+        paint.shader = null
         paint.style = Paint.Style.FILL
     }
 
@@ -818,181 +824,6 @@ object Generator {
             c.drawPath(path, paint)
         }
         paint.style = Paint.Style.FILL
-        c.restore()
-    }
-
-    // ---------------------------------------------------------------- Layers
-
-    /**
-     * Big rounded layers that interlock, each with a softly glowing top edge; frosted, with a
-     * fine grain. Light and dark variants are pale and deep versions of the same design.
-     */
-    private fun layers(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
-        val paint = newPaint()
-        val back = if (pal.dark) {
-            ColorUtils.blendARGB(pal.tone(0), pal.bg, 0.5f)
-        } else {
-            ColorUtils.blendARGB(pal.tone(2), pal.tone(1), 0.4f)
-        }
-        paint.shader = LinearGradient(0f, 0f, 0f, h, back, ColorUtils.blendARGB(back, pal.bg, 0.3f), Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, w, h, paint)
-        paint.shader = null
-
-        val edge = if (pal.dark) ColorUtils.blendARGB(pal.tone(4), 0xFFFFFFFF.toInt(), 0.45f) else 0xFFFFFFFF.toInt()
-        val slot = h / n
-        val rect = RectF()
-        val path = Path()
-        val radii = FloatArray(8)
-        for (i in 0 until n) {
-            val left = i % 2 == 0
-            val top = i * slot - slot * 0.35f + (rnd.nextFloat() - 0.5f) * slot * 0.2f
-            val bottom = (i + 1) * slot + slot * 0.35f
-            val width = w * (0.68f + 0.14f * rnd.nextFloat())
-            val big = min(slot * 1.1f, w) * (0.38f + 0.14f * rnd.nextFloat())
-            val small = w * 0.03f
-            if (left) rect.set(-w * 0.05f, top, -w * 0.05f + width, bottom) else rect.set(w * 1.05f - width, top, w * 1.05f, bottom)
-            val a = big
-            val b = big * (0.6f + 0.4f * rnd.nextFloat())
-            // order: top-left, top-right, bottom-right, bottom-left (x then y)
-            if (left) {
-                radii[0] = small; radii[1] = small
-                radii[2] = a; radii[3] = a
-                radii[4] = b; radii[5] = b
-                radii[6] = small; radii[7] = small
-            } else {
-                radii[0] = a; radii[1] = a
-                radii[2] = small; radii[3] = small
-                radii[4] = small; radii[5] = small
-                radii[6] = b; radii[7] = b
-            }
-            path.reset()
-            path.addRoundRect(rect, radii, Path.Direction.CW)
-
-            val bodyMain = if (pal.dark) pal.tone(1) else ColorUtils.blendARGB(pal.tone(0), pal.rim, 0.4f)
-            val bodyTop = ColorUtils.blendARGB(bodyMain, edge, if (pal.dark) 0.22f else 0.45f)
-            val bodyBottom = ColorUtils.blendARGB(bodyMain, pal.tone(if (pal.dark) 0 else 2), 0.55f)
-            paint.shader = LinearGradient(
-                0f, top, 0f, bottom, intArrayOf(bodyTop, bodyMain, bodyBottom),
-                floatArrayOf(0f, 0.2f, 1f), Shader.TileMode.CLAMP
-            )
-            paint.style = Paint.Style.FILL
-            c.drawPath(path, paint)
-
-            // glowing edge, bright on top and fading downwards
-            val strong = ColorUtils.setAlphaComponent(edge, 255)
-            val faint = ColorUtils.setAlphaComponent(edge, 50)
-            paint.style = Paint.Style.STROKE
-            paint.shader = LinearGradient(0f, top, 0f, bottom, strong, faint, Shader.TileMode.CLAMP)
-            paint.strokeWidth = max(6f, w * 0.012f)
-            paint.maskFilter = BlurMaskFilter(max(8f, w * 0.02f), BlurMaskFilter.Blur.NORMAL)
-            c.drawPath(path, paint)
-            paint.maskFilter = null
-            paint.strokeWidth = max(1.5f, w * 0.0018f)
-            c.drawPath(path, paint)
-            paint.style = Paint.Style.FILL
-            paint.shader = null
-        }
-        speckle(c, w, h, rnd, pal)
-    }
-
-    // ---------------------------------------------------------------- Arc
-
-    /**
-     * A huge glowing disc seen through its thick glossy rim: blue to warm light inside,
-     * a pale airy backdrop outside, and fine sparkling dust near the rim.
-     */
-    private fun arc(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
-        val paint = newPaint()
-        val flip = rnd.nextBoolean()
-        val unit = w / 1080f
-        val cx = w * (1.05f + 0.20f * rnd.nextFloat())
-        val cy = h * (0.34f + 0.12f * rnd.nextFloat())
-        val radius = w * (1.12f + 0.16f * rnd.nextFloat())
-        val ringW = w * (0.075f + 0.02f * rnd.nextFloat())
-        val deepRing = if (pal.dark) {
-            ColorUtils.blendARGB(pal.tone(4, 25f), pal.bg, 0.2f)
-        } else {
-            ColorUtils.blendARGB(pal.tone(4, 25f), pal.ink, 0.3f)
-        }
-        val warm = ColorUtils.blendARGB(pal.accent(0), pal.rim, if (pal.dark) 0.35f else 0.55f)
-
-        c.save()
-        if (flip) c.scale(-1f, 1f, w / 2f, h / 2f)
-
-        // backdrop outside the disc
-        paint.shader = LinearGradient(
-            0f, h * 0.4f, 0f, h, ColorUtils.blendARGB(pal.bg, pal.tone(1, -15f), 0.6f), pal.tone(2, -15f),
-            Shader.TileMode.CLAMP
-        )
-        c.drawRect(0f, 0f, w, h, paint)
-        paint.shader = RadialGradient(
-            w * 0.2f, h * 0.84f, w * 0.7f,
-            ColorUtils.setAlphaComponent(pal.rim, if (pal.dark) 70 else 200),
-            ColorUtils.setAlphaComponent(pal.rim, 0), Shader.TileMode.CLAMP
-        )
-        c.drawRect(0f, 0f, w, h, paint)
-
-        // disc: deep blue on the left, light in the middle, warm on the right
-        paint.shader = LinearGradient(
-            0f, 0f, w, 0f,
-            intArrayOf(
-                pal.tone(3, -25f),
-                pal.tone(2, 5f),
-                warm
-            ),
-            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
-        )
-        c.drawCircle(cx, cy, radius, paint)
-        val gx = w * 0.88f
-        val gy = h * (0.46f + 0.08f * rnd.nextFloat())
-        paint.shader = RadialGradient(
-            gx, gy, w * 0.65f,
-            ColorUtils.setAlphaComponent(warm, if (pal.dark) 150 else 190),
-            ColorUtils.setAlphaComponent(warm, 0), Shader.TileMode.CLAMP
-        )
-        c.drawCircle(cx, cy, radius, paint)
-
-        // pale light hugging the inside of the rim
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = ringW * 0.9f
-        paint.shader = null
-        paint.color = ColorUtils.setAlphaComponent(pal.rim, if (pal.dark) 60 else 130)
-        paint.maskFilter = BlurMaskFilter(max(8f, ringW * 0.5f), BlurMaskFilter.Blur.NORMAL)
-        c.drawCircle(cx, cy, radius - ringW * 0.9f, paint)
-        paint.maskFilter = null
-
-        // glossy rim
-        paint.strokeWidth = ringW
-        paint.shader = LinearGradient(
-            0f, h * 0.3f, w, h, deepRing, ColorUtils.blendARGB(deepRing, pal.tone(3, 25f), 0.5f),
-            Shader.TileMode.CLAMP
-        )
-        c.drawCircle(cx, cy, radius + ringW * 0.5f, paint)
-        paint.shader = null
-        paint.strokeWidth = max(2f, 3.2f * unit)
-        paint.color = ColorUtils.setAlphaComponent(pal.rim, 210)
-        paint.maskFilter = BlurMaskFilter(max(3f, 5f * unit), BlurMaskFilter.Blur.NORMAL)
-        c.drawCircle(cx, cy, radius - 2f * unit, paint)
-        paint.maskFilter = null
-        paint.strokeWidth = max(1.2f, 1.6f * unit)
-        paint.color = ColorUtils.setAlphaComponent(pal.rim, 240)
-        c.drawCircle(cx, cy, radius - 2f * unit, paint)
-        paint.style = Paint.Style.FILL
-
-        // sparkling dust, thickest next to the rim
-        val tries = n * 90
-        for (k in 0 until tries) {
-            val th = rnd.nextFloat() * TWO_PI
-            val depth = rnd.nextFloat().pow(2.2f) * w * 0.45f
-            val r = radius - ringW * 0.2f - depth
-            val x = cx + r * cos(th)
-            val y = cy + r * sin(th)
-            val size = (0.7f + 1.7f * rnd.nextFloat().pow(3f)) * unit
-            val alpha = (70 + 170 * rnd.nextFloat()).toInt()
-            if (x < 0f || x > w || y < 0f || y > h) continue
-            paint.color = ColorUtils.setAlphaComponent(pal.rim, alpha)
-            c.drawCircle(x, y, max(0.8f, size), paint)
-        }
         c.restore()
     }
 }

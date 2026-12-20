@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0
+- Generator: removed the Layers and Arc styles.
+- Generator: Flow lines are a little thicker and colored with a harmonious ramp (hue drifts gently from line to line, soft warm touch at one end).
+
 ## 1.7.0
 - Live wallpaper: the sun and moon now have a small, soft, natural glow (a smooth gradient) instead of rings.
 - Generator: removed Benzene rings, Lab glassware, Organic compounds, Inorganic crystals and Pills.

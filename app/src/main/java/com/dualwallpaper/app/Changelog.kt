@@ -6,6 +6,17 @@ class Release(val version: String, val en: List<String>, val ar: List<String>)
 object Changelog {
     val releases: List<Release> = listOf(
         Release(
+            "1.8.0",
+            en = listOf(
+                "Generator: removed the Layers and Arc styles.",
+                "Generator: Flow lines are now a little thicker and colored with a harmonious ramp (the hue drifts gently from line to line, with a soft warm touch at one end)."
+            ),
+            ar = listOf(
+                "المولّد: حذف ستايلي طبقات وقوس مضيء.",
+                "المولّد: خطوط Flow أصبحت أسمك قليلاً وملوّنة بتدرج متناسق (يتغير اللون برفق من خط لآخر مع لمسة دافئة خفيفة في أحد الطرفين)."
+            )
+        ),
+        Release(
             "1.7.0",
             en = listOf(
                 "Live wallpaper: the sun and moon now have a small, soft, natural glow (a smooth gradient) instead of rings.",
