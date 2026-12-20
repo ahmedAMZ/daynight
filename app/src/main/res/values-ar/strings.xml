@@ -78,7 +78,6 @@
     <string name="style_arches">أقواس</string>
     <string name="style_dots">نقاط</string>
     <string name="style_flow">خيوط</string>
-    <string name="style_pills">كبسولات</string>
     <string name="import_label">AZ walls (نهاري / ليلي)</string>
     <string name="import_title">تعيين كخلفية</string>
     <string name="import_light">خلفية النهار</string>
@@ -114,12 +113,12 @@
     <string name="made_by">من تصميم وتطوير</string>
     <string name="author_name">Ahmed Abd El-Aziz</string>
     <string name="made_in_egypt">Made in Egypt 🇪🇬❤️</string>
-    <string name="style_benzene">حلقات البنزين</string>
-    <string name="style_labware">أدوات المعمل</string>
-    <string name="style_crystal">بلورات غير عضوية</string>
-    <string name="style_molecule">مركبات عضوية</string>
     <string name="color_custom">لون مخصص</string>
     <string name="color_hex">كود Hex</string>
     <string name="color_apply">تطبيق</string>
     <string name="color_cancel">إلغاء</string>
+    <string name="style_ornament">زخارف إسلامية</string>
+    <string name="style_ripples">تموجات</string>
+    <string name="style_layers">طبقات</string>
+    <string name="style_arc">قوس مضيء</string>
 </resources>

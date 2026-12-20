@@ -658,11 +658,10 @@ private fun styleLabel(style: GenStyle?): Int = when (style) {
     GenStyle.EDGE -> R.string.style_edge
     GenStyle.GLASS -> R.string.style_glass
     GenStyle.FLOW -> R.string.style_flow
-    GenStyle.PILLS -> R.string.style_pills
-    GenStyle.BENZENE -> R.string.style_benzene
-    GenStyle.LABWARE -> R.string.style_labware
-    GenStyle.CRYSTAL -> R.string.style_crystal
-    GenStyle.MOLECULE -> R.string.style_molecule
+    GenStyle.ORNAMENT -> R.string.style_ornament
+    GenStyle.RIPPLES -> R.string.style_ripples
+    GenStyle.LAYERS -> R.string.style_layers
+    GenStyle.ARC -> R.string.style_arc
 }
 
 /** Tile that shows one Material-style shape and toggles it on / off. */

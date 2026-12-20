@@ -12,10 +12,12 @@ import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.graphics.ColorUtils
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -23,8 +25,8 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 enum class GenStyle {
-    BLOBS, SHAPES, ORGANIC, AURORA, TILES, CONTOUR, PASTEL, EDGE, GLASS, FLOW, PILLS,
-    BENZENE, LABWARE, CRYSTAL, MOLECULE
+    BLOBS, SHAPES, ORGANIC, AURORA, TILES, CONTOUR, PASTEL, EDGE, GLASS, FLOW,
+    ORNAMENT, RIPPLES, LAYERS, ARC
 }
 
 /** Allowed range and default for the "number of shapes" slider of a style. */
@@ -79,6 +81,7 @@ private class Palette(private val hue: Float, private val sat: Float, val dark: 
 object Generator {
 
     private val TWO_PI: Float = (2.0 * PI).toFloat()
+    private val PI_F: Float = PI.toFloat()
     private val kinds: Array<ShapeKind> = ShapeKind.values()
 
     fun spec(style: GenStyle): CountSpec = when (style) {
@@ -92,11 +95,10 @@ object Generator {
         GenStyle.EDGE -> CountSpec(2, 9, 4)
         GenStyle.GLASS -> CountSpec(3, 9, 5)
         GenStyle.FLOW -> CountSpec(6, 40, 18)
-        GenStyle.PILLS -> CountSpec(3, 10, 5)
-        GenStyle.BENZENE -> CountSpec(3, 30, 12)
-        GenStyle.LABWARE -> CountSpec(1, 6, 3)
-        GenStyle.CRYSTAL -> CountSpec(8, 125, 27)
-        GenStyle.MOLECULE -> CountSpec(2, 10, 5)
+        GenStyle.ORNAMENT -> CountSpec(2, 8, 4)
+        GenStyle.RIPPLES -> CountSpec(8, 48, 24)
+        GenStyle.LAYERS -> CountSpec(3, 8, 5)
+        GenStyle.ARC -> CountSpec(1, 10, 4)
     }
 
     /** Shapes a style draws by default (empty = the style does not use shape types). */
@@ -156,11 +158,10 @@ object Generator {
             GenStyle.EDGE -> edge(canvas, w, h, palette, rnd, n, d, pool)
             GenStyle.GLASS -> glass(canvas, w, h, palette, rnd, n, pool)
             GenStyle.FLOW -> flow(canvas, w, h, palette, rnd, n)
-            GenStyle.PILLS -> pills(canvas, w, h, palette, rnd, n)
-            GenStyle.BENZENE -> benzene(canvas, w, h, palette, rnd, n)
-            GenStyle.LABWARE -> labware(canvas, w, h, palette, rnd, n)
-            GenStyle.CRYSTAL -> crystal(canvas, w, h, palette, rnd, n)
-            GenStyle.MOLECULE -> molecule(canvas, w, h, palette, rnd, n)
+            GenStyle.ORNAMENT -> ornament(canvas, w, h, palette, rnd, n)
+            GenStyle.RIPPLES -> ripples(canvas, w, h, palette, rnd, n)
+            GenStyle.LAYERS -> layers(canvas, w, h, palette, rnd, n)
+            GenStyle.ARC -> arc(canvas, w, h, palette, rnd, n)
         }
         return bitmap
     }
@@ -373,34 +374,48 @@ object Generator {
     )
 
     /**
-     * Two corner stacks of nested shapes with the same calm tone ramp and vertical
-     * gradient as the arches look: big outer shape fading to a small strong core.
+     * Two stacks of nested shapes (one group at the top, one at the bottom) with the same calm
+     * tone ramp: big outer shape fading to a small strong core. Every wave uses ONE shape and the
+     * two groups are kept apart, they never touch each other.
      */
     private fun contour(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int, pool: Array<ShapeKind>) {
         softBackground(c, w, h, pal)
         val paint = newPaint()
         val kind = pool[rnd.nextInt(pool.size)]
-        val kind2 = if (rnd.nextInt(3) == 0) pool[rnd.nextInt(pool.size)] else kind
         val mirror = rnd.nextBoolean()
+        val shift = (rnd.nextInt(3) - 1) * 22f
         val ax = floatArrayOf(0.05f, 0.95f)
         val ay = floatArrayOf(0.16f, 0.84f)
-        val shift = (rnd.nextInt(3) - 1) * 22f
+        val cxs = FloatArray(2)
+        val cys = FloatArray(2)
+        val outers = FloatArray(2)
         for (g in 0..1) {
-            val cx = (if (mirror) 1f - ax[g] else ax[g]) * w
-            val cy = (ay[g] + (rnd.nextFloat() - 0.5f) * 0.04f) * h
-            val outer = w * (if (g == 0) 0.95f else 0.78f) * (0.9f + 0.2f * rnd.nextFloat())
-            val inner = w * (0.12f + 0.06f * rnd.nextFloat())
-            val layerKind = if (g == 1) kind2 else kind
+            cxs[g] = (if (mirror) 1f - ax[g] else ax[g]) * w
+            cys[g] = (ay[g] + (rnd.nextFloat() - 0.5f) * 0.04f) * h
+            outers[g] = w * (if (g == 0) 0.95f else 0.78f) * (0.9f + 0.2f * rnd.nextFloat())
+        }
+        // Keep a clear gap between the biggest layers of the two groups.
+        val dist = hypot(cxs[0] - cxs[1], cys[0] - cys[1])
+        val room = (dist - w * 0.08f) / 1.08f
+        val total = outers[0] + outers[1]
+        if (total > room) {
+            val k = room / total
+            outers[0] *= k
+            outers[1] *= k
+        }
+        for (g in 0..1) {
+            val outer = outers[g]
+            val inner = min(w * (0.12f + 0.06f * rnd.nextFloat()), outer * 0.4f)
             for (i in 0 until n) {
                 val t = if (n <= 1) 0f else i.toFloat() / (n - 1)
                 val radius = lerp(outer, inner, t)
                 val color = ColorUtils.blendARGB(pal.tone(1, shift), pal.tone(3, shift), t)
                 val lighter = ColorUtils.blendARGB(color, pal.bg, 0.3f)
                 c.save()
-                c.translate(cx, cy)
+                c.translate(cxs[g], cys[g])
                 paint.shader = LinearGradient(0f, -radius, 0f, radius, lighter, color, Shader.TileMode.CLAMP)
-                paint.pathEffect = Shapes.effect(layerKind, radius)
-                c.drawPath(Shapes.path(layerKind, radius), paint)
+                paint.pathEffect = Shapes.effect(kind, radius)
+                c.drawPath(Shapes.path(kind, radius), paint)
                 paint.pathEffect = null
                 c.restore()
             }
@@ -608,397 +623,376 @@ object Generator {
         paint.style = Paint.Style.FILL
     }
 
-    /** Even columns of soft vertical pills, one or two per column. */
-    private fun pills(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
-        softBackground(c, w, h, pal)
-        val paint = newPaint()
-        val colW = w / n
-        val gap = colW * 0.16f
-        val pillW = colW - gap
-        val rect = RectF()
-        for (col in 0 until n) {
-            val x = col * colW + gap / 2f
-            val pieces = 1 + rnd.nextInt(2)
-            var y = h * (-0.1f + 0.5f * rnd.nextFloat())
-            for (p in 0 until pieces) {
-                val len = max(h * (0.22f + 0.38f * rnd.nextFloat()), pillW * 1.2f)
-                val roll = rnd.nextInt(6)
-                val shift = (rnd.nextInt(3) - 1) * 22f
-                val base = pal.tone(1 + rnd.nextInt(3), shift)
-                val color = if (roll == 5) ColorUtils.blendARGB(pal.accent(col % 3), pal.bg, 0.5f) else base
-                paint.shader = LinearGradient(
-                    x, y, x, y + len, ColorUtils.blendARGB(color, pal.rim, 0.18f), color, Shader.TileMode.CLAMP
-                )
-                rect.set(x, y, x + pillW, y + len)
-                c.drawRoundRect(rect, pillW / 2f, pillW / 2f, paint)
-                y += len + gap * 1.5f + h * 0.12f * rnd.nextFloat()
-                if (y > h) break
-            }
+    // ---------------------------------------------------------------- Islamic ornament
+
+    private fun polygon(path: Path, cx: Float, cy: Float, r: Float, sides: Int, start: Float) {
+        path.reset()
+        for (k in 0 until sides) {
+            val a = start + TWO_PI * k / sides
+            val x = cx + r * cos(a)
+            val y = cy + r * sin(a)
+            if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
-        paint.shader = null
+        path.close()
     }
 
-    // ---------------------------------------------------------------- chemistry inspired styles
-
-    /** Honeycomb of fused benzene rings: aromatic circles, Kekule double bonds and a few hetero atoms. */
-    private fun benzene(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
-        softBackground(c, w, h, pal)
-        val paint = newPaint()
-        val s = sqrt(w * h / (2.598f * n))
-        val dx = sqrt(3f) * s
-        val dy = 1.5f * s
-        val diag = hypot(w, h)
-        val cols = ceil(diag / dx).toInt() + 2
-        val rows = ceil(diag / dy).toInt() + 2
-        val total = cols * rows
-        val types = IntArray(total) { rnd.nextInt(12) }
-        val atomAt = IntArray(total) { if (rnd.nextInt(14) == 0) rnd.nextInt(6) else -1 }
-        val rot = if (rnd.nextBoolean()) 0f else (if (rnd.nextBoolean()) 15f else -15f)
-        val shift = (rnd.nextInt(3) - 1) * 22f
-        val lineW = s * 0.11f
-        val line = pal.tone(3, shift)
-        val fill = ColorUtils.setAlphaComponent(pal.tone(1, shift), 150)
-        val vx = FloatArray(6)
-        val vy = FloatArray(6)
-        val hex = Path()
-
-        fun place(row: Int, col: Int): FloatArray {
-            val cx = w / 2f - diag / 2f + (col - 1) * dx + (row % 2) * dx / 2f
-            val cy = h / 2f - diag / 2f + (row - 1) * dy
-            return floatArrayOf(cx, cy)
+    private fun starPolygon(path: Path, cx: Float, cy: Float, rOut: Float, rIn: Float, points: Int, start: Float) {
+        path.reset()
+        for (k in 0 until points * 2) {
+            val a = start + PI_F * k / points
+            val r = if (k % 2 == 0) rOut else rIn
+            val x = cx + r * cos(a)
+            val y = cy + r * sin(a)
+            if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
+        path.close()
+    }
 
-        fun corners(cx: Float, cy: Float, radius: Float) {
-            for (k in 0 until 6) {
-                val a = Math.toRadians((-90 + 60 * k).toDouble()).toFloat()
-                vx[k] = cx + radius * cos(a)
-                vy[k] = cy + radius * sin(a)
-            }
-        }
-
-        c.save()
-        c.rotate(rot, w / 2f, h / 2f)
-        // pass 1: soft filled rings
+    private fun fillStroke(c: Canvas, paint: Paint, path: Path, fill: Int, line: Int, lineW: Float) {
+        paint.shader = null
         paint.style = Paint.Style.FILL
         paint.color = fill
-        for (row in 0 until rows) for (col in 0 until cols) {
-            val i = row * cols + col
-            if (types[i] > 2) continue
-            val p = place(row, col)
-            corners(p[0], p[1], s * 0.97f)
-            hex.reset()
-            hex.moveTo(vx[0], vy[0])
-            for (k in 1 until 6) hex.lineTo(vx[k], vy[k])
-            hex.close()
-            c.drawPath(hex, paint)
+        c.drawPath(path, paint)
+        if (lineW > 0f) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = lineW
+            paint.strokeJoin = Paint.Join.ROUND
+            paint.color = line
+            c.drawPath(path, paint)
+            paint.style = Paint.Style.FILL
         }
-        // pass 2: ring outlines
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = lineW
-        paint.strokeJoin = Paint.Join.ROUND
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.color = line
-        for (row in 0 until rows) for (col in 0 until cols) {
-            val i = row * cols + col
-            if (types[i] >= 10) continue
-            val p = place(row, col)
-            corners(p[0], p[1], s)
-            hex.reset()
-            hex.moveTo(vx[0], vy[0])
-            for (k in 1 until 6) hex.lineTo(vx[k], vy[k])
-            hex.close()
-            c.drawPath(hex, paint)
-        }
-        // pass 3: inner aromatic circle or Kekule double bonds
-        paint.strokeWidth = lineW * 0.7f
-        paint.color = ColorUtils.setAlphaComponent(line, 220)
-        for (row in 0 until rows) for (col in 0 until cols) {
-            val i = row * cols + col
-            val t = types[i]
-            if (t >= 10 || t == 9) continue
-            val p = place(row, col)
-            if (t <= 5) {
-                c.drawCircle(p[0], p[1], s * 0.55f, paint)
-            } else {
-                corners(p[0], p[1], s * 0.7f)
-                for (k in intArrayOf(0, 2, 4)) {
-                    val k2 = (k + 1) % 6
-                    c.drawLine(vx[k], vy[k], vx[k2], vy[k2], paint)
-                }
+    }
+
+    /**
+     * Islamic geometric ornament as seen on mosques and palaces: the classic eight-pointed star
+     * set in regular octagons, with small star-and-cross tiles between them (4.8.8 tiling).
+     */
+    private fun ornament(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
+        softBackground(c, w, h, pal)
+        val paint = newPaint()
+        val path = Path()
+        val s = w / n
+        val oct = s / (2f * cos(PI_F / 8f))
+        val tip = s * 0.5f * 0.96f
+        val notch = tip * 0.7654f
+        val dia = s * 0.2929f
+        val rows = ceil(h / s).toInt() + 3
+        val oy = h / 2f - (rows - 1) / 2f * s
+        val lineW = max(1.2f, s * 0.012f)
+        val line = ColorUtils.setAlphaComponent(pal.ink, if (pal.dark) 85 else 75)
+        val starMix = if (pal.dark) 0.30f else 0.60f
+        val diamondBase = pal.tone(3)
+        val gold = 0xFFD8B25A.toInt()
+
+        // the small cross tiles between the octagons
+        for (j in -1..rows) {
+            for (i in -1..n) {
+                val cx = s * (i + 1f)
+                val cy = oy + j * s + s / 2f
+                val warm = rnd.nextInt(3) == 0
+                val color = if (warm) ColorUtils.blendARGB(diamondBase, gold, if (pal.dark) 0.65f else 0.55f) else diamondBase
+                polygon(path, cx, cy, dia, 4, 0f)
+                fillStroke(c, paint, path, color, line, lineW)
+                starPolygon(path, cx, cy, dia * 0.72f, dia * 0.30f, 4, PI_F / 4f)
+                fillStroke(c, paint, path, ColorUtils.blendARGB(color, pal.rim, 0.45f), line, 0f)
             }
         }
-        // pass 4: hetero atoms on a few corners
-        paint.style = Paint.Style.FILL
-        for (row in 0 until rows) for (col in 0 until cols) {
-            val i = row * cols + col
-            if (types[i] >= 10 || atomAt[i] < 0) continue
-            val p = place(row, col)
-            corners(p[0], p[1], s)
-            paint.color = pal.accent(atomAt[i] % 3)
-            c.drawCircle(vx[atomAt[i]], vy[atomAt[i]], s * 0.2f, paint)
+        // octagons with their eight-pointed star and rosette
+        for (j in -1..rows) {
+            for (i in -1..n) {
+                val cx = s * (i + 0.5f)
+                val cy = oy + j * s
+                val color = if (((i + j) and 1) == 0) pal.tone(1) else pal.tone(2)
+                polygon(path, cx, cy, oct, 8, PI_F / 8f)
+                fillStroke(c, paint, path, color, line, lineW)
+                starPolygon(path, cx, cy, tip, notch, 8, 0f)
+                fillStroke(c, paint, path, ColorUtils.blendARGB(color, pal.rim, starMix), line, lineW)
+                polygon(path, cx, cy, notch * 0.62f, 8, PI_F / 8f)
+                fillStroke(c, paint, path, ColorUtils.blendARGB(color, pal.tone(3), 0.5f), line, lineW)
+                paint.style = Paint.Style.FILL
+                paint.color = ColorUtils.blendARGB(pal.tone(3), gold, 0.7f)
+                c.drawCircle(cx, cy, notch * 0.2f, paint)
+            }
         }
+        paint.style = Paint.Style.FILL
+    }
+
+    // ---------------------------------------------------------------- Ripples
+
+    private fun waveRing(path: Path, cx: Float, cy: Float, radius: Float, amp: Float, phase: Float) {
+        path.reset()
+        val steps = 180
+        for (i in 0..steps) {
+            val th = TWO_PI * i / steps
+            val k = 1f + amp * sin(2f * th + phase) + 0.6f * amp * sin(3f * th + phase * 1.7f)
+            val x = cx + radius * k * cos(th)
+            val y = cy + radius * k * sin(th)
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+    }
+
+    /**
+     * Flowing waves around a far corner: a calm inner field, a light band, a deep band and then
+     * many fine ripples in a neighbouring hue.
+     */
+    private fun ripples(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
+        val paint = newPaint()
+        val flipX = rnd.nextBoolean()
+        val flipY = rnd.nextBoolean()
+        val sign = if (rnd.nextBoolean()) 1f else -1f
+        val innerShift = 20f * sign
+        val outerShift = 70f * sign
+        val cx = w * (-0.10f + 0.20f * rnd.nextFloat())
+        val cy = h * (-0.08f + 0.08f * rnd.nextFloat())
+        val base = h * (0.40f + 0.06f * rnd.nextFloat())
+        val t1 = h * (0.050f + 0.015f * rnd.nextFloat())
+        val t2 = h * (0.055f + 0.020f * rnd.nextFloat())
+        val amp = 0.03f + 0.025f * rnd.nextFloat()
+        val phase = rnd.nextFloat() * TWO_PI
+        val reach = hypot(w, h) * 1.15f
+        val path = Path()
+
+        c.save()
+        c.scale(if (flipX) -1f else 1f, if (flipY) -1f else 1f, w / 2f, h / 2f)
+
+        // outer field
+        paint.shader = LinearGradient(
+            0f, 0f, w, h, pal.tone(0, outerShift), pal.tone(2, outerShift), Shader.TileMode.CLAMP
+        )
+        c.drawRect(0f, 0f, w, h, paint)
+        paint.shader = null
+
+        // fine ripples, closer together near the deep band
+        val start = base + t1 + t2
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+        for (k in 0 until n) {
+            val f = (k + 1f) / (n + 1f)
+            val radius = start + (reach - start) * f.pow(1.5f)
+            waveRing(path, cx, cy, radius, amp * 0.8f, phase + k * 0.07f)
+            paint.strokeWidth = max(1.8f, w * 0.006f * (1f - 0.6f * f))
+            val light = k % 2 == 0
+            val color = if (light) {
+                ColorUtils.blendARGB(pal.tone(1, outerShift), pal.rim, 0.7f)
+            } else {
+                ColorUtils.blendARGB(pal.tone(3, outerShift), pal.bg, 0.2f)
+            }
+            paint.color = ColorUtils.setAlphaComponent(color, if (light) (if (pal.dark) 120 else 200) else 110)
+            c.drawPath(path, paint)
+        }
+        paint.style = Paint.Style.FILL
+
+        // deep band
+        val deep = if (pal.dark) {
+            ColorUtils.blendARGB(pal.tone(3, innerShift), pal.bg, 0.45f)
+        } else {
+            ColorUtils.blendARGB(pal.tone(4, innerShift), pal.ink, 0.5f)
+        }
+        waveRing(path, cx, cy, base + t1 + t2, amp, phase + 0.5f)
+        paint.shader = LinearGradient(
+            0f, 0f, w, h, deep, ColorUtils.blendARGB(deep, pal.tone(3, innerShift), 0.35f), Shader.TileMode.CLAMP
+        )
+        c.drawPath(path, paint)
+
+        // light band with a livelier edge
+        val lightBand = if (pal.dark) ColorUtils.blendARGB(pal.tone(3, innerShift), pal.rim, 0.3f) else pal.rim
+        waveRing(path, cx, cy, base + t1, amp * 1.5f, phase + 1.3f)
+        paint.shader = LinearGradient(
+            0f, 0f, w, h, lightBand, ColorUtils.blendARGB(lightBand, pal.tone(1, innerShift), 0.4f), Shader.TileMode.CLAMP
+        )
+        c.drawPath(path, paint)
+
+        // inner field
+        waveRing(path, cx, cy, base, amp, phase)
+        paint.shader = LinearGradient(
+            0f, 0f, w, h, pal.tone(2, innerShift), pal.tone(1, innerShift), Shader.TileMode.CLAMP
+        )
+        c.drawPath(path, paint)
+        paint.shader = null
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = max(1.2f, w * 0.0025f)
+        for (k in 1..4) {
+            waveRing(path, cx, cy, base * (0.5f + 0.12f * k), amp * 0.8f, phase - k * 0.2f)
+            paint.color = ColorUtils.setAlphaComponent(pal.rim, 60)
+            c.drawPath(path, paint)
+        }
+        paint.style = Paint.Style.FILL
         c.restore()
     }
 
-    private fun vesselPath(type: Int, s: Float): Path {
-        val p = Path()
-        when (type) {
-            0 -> { // Erlenmeyer flask
-                p.moveTo(-0.14f * s, -1.5f * s)
-                p.lineTo(0.14f * s, -1.5f * s)
-                p.lineTo(0.14f * s, -0.95f * s)
-                p.lineTo(0.5f * s, 0f)
-                p.lineTo(-0.5f * s, 0f)
-                p.lineTo(-0.14f * s, -0.95f * s)
-                p.close()
-            }
-            1 -> { // round bottom flask
-                p.addCircle(0f, -0.5f * s, 0.5f * s, Path.Direction.CW)
-                val neck = Path()
-                neck.addRect(-0.14f * s, -1.4f * s, 0.14f * s, -0.85f * s, Path.Direction.CW)
-                p.op(neck, Path.Op.UNION)
-            }
-            2 -> { // beaker
-                p.addRoundRect(
-                    RectF(-0.45f * s, -1.1f * s, 0.45f * s, 0f),
-                    floatArrayOf(0f, 0f, 0f, 0f, 0.1f * s, 0.1f * s, 0.1f * s, 0.1f * s),
-                    Path.Direction.CW
-                )
-            }
-            3 -> { // test tube
-                p.addRoundRect(
-                    RectF(-0.2f * s, -1.6f * s, 0.2f * s, 0f),
-                    floatArrayOf(0f, 0f, 0f, 0f, 0.2f * s, 0.2f * s, 0.2f * s, 0.2f * s),
-                    Path.Direction.CW
-                )
-            }
-            else -> { // volumetric flask
-                p.addCircle(0f, -0.45f * s, 0.45f * s, Path.Direction.CW)
-                val neck = Path()
-                neck.addRect(-0.1f * s, -1.9f * s, 0.1f * s, -0.8f * s, Path.Direction.CW)
-                p.op(neck, Path.Op.UNION)
-            }
-        }
-        return p
-    }
+    // ---------------------------------------------------------------- Layers
 
-    private val vesselHeight = floatArrayOf(1.5f, 1.4f, 1.1f, 1.6f, 1.9f)
-    private val vesselHalf = floatArrayOf(0.5f, 0.5f, 0.45f, 0.2f, 0.45f)
-
-    /** Big simple lab glassware (flasks, beaker, test tube) holding colored liquid. */
-    private fun labware(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
-        softBackground(c, w, h, pal)
+    /**
+     * Big rounded layers that interlock, each with a softly glowing top edge; frosted, with a
+     * fine grain. Light and dark variants are pale and deep versions of the same design.
+     */
+    private fun layers(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
         val paint = newPaint()
-        // floating bubbles
-        paint.color = ColorUtils.setAlphaComponent(if (pal.dark) pal.rim else pal.tone(3), 40)
-        repeat(12) {
-            c.drawCircle(w * rnd.nextFloat(), h * rnd.nextFloat(), w * (0.01f + 0.03f * rnd.nextFloat()), paint)
+        val back = if (pal.dark) {
+            ColorUtils.blendARGB(pal.tone(0), pal.bg, 0.5f)
+        } else {
+            ColorUtils.blendARGB(pal.tone(2), pal.tone(1), 0.4f)
         }
-        val cols = if (n == 1) 1 else 2
-        val rows = ceil(n / 2f).toInt()
-        val s = w * (if (n == 1) 0.5f else if (n <= 3) 0.34f else 0.28f)
-        val order = (0 until 5).shuffled(rnd)
-        val edge = if (pal.dark) ColorUtils.setAlphaComponent(pal.rim, 200)
-        else ColorUtils.setAlphaComponent(pal.tone(3), 230)
-        val glass = if (pal.dark) ColorUtils.setAlphaComponent(pal.rim, 26)
-        else ColorUtils.setAlphaComponent(pal.rim, 150)
-        val shadow = ColorUtils.setAlphaComponent(if (pal.dark) 0xFF000000.toInt() else pal.deepShadow, 60)
+        paint.shader = LinearGradient(0f, 0f, 0f, h, back, ColorUtils.blendARGB(back, pal.bg, 0.3f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w, h, paint)
+        paint.shader = null
+
+        val edge = if (pal.dark) ColorUtils.blendARGB(pal.tone(4), 0xFFFFFFFF.toInt(), 0.45f) else 0xFFFFFFFF.toInt()
+        val slot = h / n
+        val rect = RectF()
+        val path = Path()
+        val radii = FloatArray(8)
         for (i in 0 until n) {
-            val row = i / 2
-            val col = i % 2
-            val centered = cols == 1 || (row == rows - 1 && n % 2 == 1)
-            val cx = if (centered) w * 0.5f else w * (if (col == 0) 0.28f else 0.72f)
-            val baseY = (if (rows == 1) h * 0.62f else h * (0.22f + 0.72f * (row + 1f) / rows)) +
-                (if (!centered && col == 1) h * 0.05f else 0f)
-            val type = order[i % 5]
-            val size = s * (0.92f + 0.16f * rnd.nextFloat())
-            val liquid = when (i % 3) {
-                0 -> pal.accent(0)
-                1 -> pal.tone(3)
-                else -> pal.tone(2, 40f)
+            val left = i % 2 == 0
+            val top = i * slot - slot * 0.35f + (rnd.nextFloat() - 0.5f) * slot * 0.2f
+            val bottom = (i + 1) * slot + slot * 0.35f
+            val width = w * (0.68f + 0.14f * rnd.nextFloat())
+            val big = min(slot * 1.1f, w) * (0.38f + 0.14f * rnd.nextFloat())
+            val small = w * 0.03f
+            if (left) rect.set(-w * 0.05f, top, -w * 0.05f + width, bottom) else rect.set(w * 1.05f - width, top, w * 1.05f, bottom)
+            val a = big
+            val b = big * (0.6f + 0.4f * rnd.nextFloat())
+            // order: top-left, top-right, bottom-right, bottom-left (x then y)
+            if (left) {
+                radii[0] = small; radii[1] = small
+                radii[2] = a; radii[3] = a
+                radii[4] = b; radii[5] = b
+                radii[6] = small; radii[7] = small
+            } else {
+                radii[0] = a; radii[1] = a
+                radii[2] = small; radii[3] = small
+                radii[4] = small; radii[5] = small
+                radii[6] = b; radii[7] = b
             }
-            val lightLiquid = ColorUtils.blendARGB(liquid, pal.rim, 0.35f)
-            val level = 0.35f + 0.35f * rnd.nextFloat()
-            val bubbleX = FloatArray(4) { (rnd.nextFloat() - 0.5f) * vesselHalf[type] * 1.2f * size }
-            val bubbleY = FloatArray(4) { rnd.nextFloat() }
-            val path = vesselPath(type, size)
-            val hgt = vesselHeight[type] * size
-            c.save()
-            c.translate(cx, baseY)
+            path.reset()
+            path.addRoundRect(rect, radii, Path.Direction.CW)
+
+            val bodyMain = if (pal.dark) pal.tone(1) else ColorUtils.blendARGB(pal.tone(0), pal.rim, 0.4f)
+            val bodyTop = ColorUtils.blendARGB(bodyMain, edge, if (pal.dark) 0.22f else 0.45f)
+            val bodyBottom = ColorUtils.blendARGB(bodyMain, pal.tone(if (pal.dark) 0 else 2), 0.55f)
+            paint.shader = LinearGradient(
+                0f, top, 0f, bottom, intArrayOf(bodyTop, bodyMain, bodyBottom),
+                floatArrayOf(0f, 0.2f, 1f), Shader.TileMode.CLAMP
+            )
+            paint.style = Paint.Style.FILL
+            c.drawPath(path, paint)
+
+            // glowing edge, bright on top and fading downwards
+            val strong = ColorUtils.setAlphaComponent(edge, 255)
+            val faint = ColorUtils.setAlphaComponent(edge, 50)
+            paint.style = Paint.Style.STROKE
+            paint.shader = LinearGradient(0f, top, 0f, bottom, strong, faint, Shader.TileMode.CLAMP)
+            paint.strokeWidth = max(6f, w * 0.012f)
+            paint.maskFilter = BlurMaskFilter(max(8f, w * 0.02f), BlurMaskFilter.Blur.NORMAL)
+            c.drawPath(path, paint)
+            paint.maskFilter = null
+            paint.strokeWidth = max(1.5f, w * 0.0018f)
+            c.drawPath(path, paint)
             paint.style = Paint.Style.FILL
             paint.shader = null
-            paint.color = shadow
-            c.drawOval(RectF(-0.55f * size, -0.04f * size, 0.55f * size, 0.06f * size), paint)
-            paint.pathEffect = CornerPathEffect(size * 0.06f)
-            paint.color = glass
-            c.drawPath(path, paint)
-            // liquid, clipped to the vessel
-            c.save()
-            c.clipPath(path)
-            val top = -hgt * level
-            paint.shader = LinearGradient(0f, top, 0f, 0f, lightLiquid, liquid, Shader.TileMode.CLAMP)
-            c.drawRect(-size, top, size, 0.1f * size, paint)
-            paint.shader = null
-            paint.color = ColorUtils.setAlphaComponent(pal.rim, 110)
-            c.drawOval(RectF(-size, top - 0.03f * size, size, top + 0.03f * size), paint)
-            paint.color = ColorUtils.setAlphaComponent(pal.rim, 100)
-            for (b in 0 until 4) {
-                val by = top + (0.1f * size) + bubbleY[b] * (-top - 0.2f * size)
-                c.drawCircle(bubbleX[b], by, size * (0.025f + 0.02f * (b % 2)), paint)
-            }
-            c.restore()
-            // outline and highlight
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = max(1.5f, size * 0.035f)
-            paint.strokeJoin = Paint.Join.ROUND
-            paint.strokeCap = Paint.Cap.ROUND
-            paint.color = edge
-            c.drawPath(path, paint)
-            paint.pathEffect = null
-            paint.strokeWidth = max(1.2f, size * 0.03f)
-            paint.color = ColorUtils.setAlphaComponent(pal.rim, 150)
-            val hx = -vesselHalf[type] * 0.62f * size
-            c.drawLine(hx, -hgt * 0.45f, hx, -hgt * 0.14f, paint)
-            c.restore()
         }
-        paint.style = Paint.Style.FILL
-        paint.pathEffect = null
+        speckle(c, w, h, rnd, pal)
     }
 
-    /** Ionic crystal lattice (like NaCl): shaded ions joined by bonds, drawn back to front. */
-    private fun crystal(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
-        softBackground(c, w, h, pal)
+    // ---------------------------------------------------------------- Arc
+
+    /**
+     * A huge glowing disc seen through its thick glossy rim: blue to warm light inside,
+     * a pale airy backdrop outside, and fine sparkling dust near the rim.
+     */
+    private fun arc(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
         val paint = newPaint()
-        val m = Math.cbrt(n.toDouble()).roundToInt().coerceIn(2, 5)
-        val theta = Math.toRadians((28 + rnd.nextInt(34)).toDouble()).toFloat()
-        val phi = Math.toRadians(32.0).toFloat()
-        val cosT = cos(theta)
-        val sinT = sin(theta)
-        val cosP = cos(phi)
-        val sinP = sin(phi)
-        val d = w * 0.78f / ((m - 1) * (cosT + sinT) + 0.7f)
-        val mid = (m - 1) / 2f
-        val total = m * m * m
-        val xs = FloatArray(total)
-        val ys = FloatArray(total)
-        val depth = FloatArray(total)
-        fun index(i: Int, j: Int, k: Int) = (i * m + j) * m + k
-        for (i in 0 until m) for (j in 0 until m) for (k in 0 until m) {
-            val ci = i - mid
-            val cj = j - mid
-            val ck = k - mid
-            val xr = ci * cosT - cj * sinT
-            val zr = ci * sinT + cj * cosT
-            val id = index(i, j, k)
-            xs[id] = w * 0.5f + xr * d
-            ys[id] = h * 0.46f + (zr * sinP - ck * cosP) * d
-            depth[id] = zr * cosP + ck * sinP
+        val flip = rnd.nextBoolean()
+        val unit = w / 1080f
+        val cx = w * (1.05f + 0.20f * rnd.nextFloat())
+        val cy = h * (0.34f + 0.12f * rnd.nextFloat())
+        val radius = w * (1.12f + 0.16f * rnd.nextFloat())
+        val ringW = w * (0.075f + 0.02f * rnd.nextFloat())
+        val deepRing = if (pal.dark) {
+            ColorUtils.blendARGB(pal.tone(4, 25f), pal.bg, 0.2f)
+        } else {
+            ColorUtils.blendARGB(pal.tone(4, 25f), pal.ink, 0.3f)
         }
-        val shift = (rnd.nextInt(3) - 1) * 22f
-        // bonds
+        val warm = ColorUtils.blendARGB(pal.accent(0), pal.rim, if (pal.dark) 0.35f else 0.55f)
+
+        c.save()
+        if (flip) c.scale(-1f, 1f, w / 2f, h / 2f)
+
+        // backdrop outside the disc
+        paint.shader = LinearGradient(
+            0f, h * 0.4f, 0f, h, ColorUtils.blendARGB(pal.bg, pal.tone(1, -15f), 0.6f), pal.tone(2, -15f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawRect(0f, 0f, w, h, paint)
+        paint.shader = RadialGradient(
+            w * 0.2f, h * 0.84f, w * 0.7f,
+            ColorUtils.setAlphaComponent(pal.rim, if (pal.dark) 70 else 200),
+            ColorUtils.setAlphaComponent(pal.rim, 0), Shader.TileMode.CLAMP
+        )
+        c.drawRect(0f, 0f, w, h, paint)
+
+        // disc: deep blue on the left, light in the middle, warm on the right
+        paint.shader = LinearGradient(
+            0f, 0f, w, 0f,
+            intArrayOf(
+                pal.tone(3, -25f),
+                pal.tone(2, 5f),
+                warm
+            ),
+            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
+        )
+        c.drawCircle(cx, cy, radius, paint)
+        val gx = w * 0.88f
+        val gy = h * (0.46f + 0.08f * rnd.nextFloat())
+        paint.shader = RadialGradient(
+            gx, gy, w * 0.65f,
+            ColorUtils.setAlphaComponent(warm, if (pal.dark) 150 else 190),
+            ColorUtils.setAlphaComponent(warm, 0), Shader.TileMode.CLAMP
+        )
+        c.drawCircle(cx, cy, radius, paint)
+
+        // pale light hugging the inside of the rim
         paint.style = Paint.Style.STROKE
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeWidth = max(1.5f, d * 0.07f)
-        paint.color = ColorUtils.setAlphaComponent(pal.tone(2, shift), 200)
-        for (i in 0 until m) for (j in 0 until m) for (k in 0 until m) {
-            val a = index(i, j, k)
-            if (i + 1 < m) { val b = index(i + 1, j, k); c.drawLine(xs[a], ys[a], xs[b], ys[b], paint) }
-            if (j + 1 < m) { val b = index(i, j + 1, k); c.drawLine(xs[a], ys[a], xs[b], ys[b], paint) }
-            if (k + 1 < m) { val b = index(i, j, k + 1); c.drawLine(xs[a], ys[a], xs[b], ys[b], paint) }
-        }
-        // ions, back to front
-        paint.style = Paint.Style.FILL
-        val anion = pal.tone(3, shift)
-        val cation = pal.accent(0)
-        val order = (0 until total).sortedBy { depth[it] }
-        for (id in order) {
-            val k = id % m
-            val j = (id / m) % m
-            val i = id / (m * m)
-            val big = (i + j + k) % 2 == 0
-            val r = d * (if (big) 0.26f else 0.17f)
-            val base = if (big) anion else cation
-            val lit = ColorUtils.blendARGB(base, pal.rim, 0.45f)
-            val deep = ColorUtils.blendARGB(base, if (pal.dark) pal.bg else pal.ink, if (pal.dark) 0.5f else 0.25f)
-            paint.shader = RadialGradient(
-                xs[id] - 0.3f * r, ys[id] - 0.35f * r, r * 1.4f, lit, deep, Shader.TileMode.CLAMP
-            )
-            c.drawCircle(xs[id], ys[id], r, paint)
-        }
+        paint.strokeWidth = ringW * 0.9f
         paint.shader = null
-    }
+        paint.color = ColorUtils.setAlphaComponent(pal.rim, if (pal.dark) 60 else 130)
+        paint.maskFilter = BlurMaskFilter(max(8f, ringW * 0.5f), BlurMaskFilter.Blur.NORMAL)
+        c.drawCircle(cx, cy, radius - ringW * 0.9f, paint)
+        paint.maskFilter = null
 
-    /** Skeletal formulas: zigzag carbon chains with double bonds, carbonyl branches and hetero atoms. */
-    private fun molecule(c: Canvas, w: Float, h: Float, pal: Palette, rnd: Random, n: Int) {
-        softBackground(c, w, h, pal)
-        val paint = newPaint()
-        paint.style = Paint.Style.STROKE
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeJoin = Paint.Join.ROUND
-        val bondW = w * 0.013f
-        paint.strokeWidth = bondW
-        val path = Path()
-        for (g in 0 until n) {
-            val t = (g + 0.5f) / n
-            val cy = h * (0.06f + 0.88f * t) + (rnd.nextFloat() - 0.5f) * h * 0.03f
-            val angle = (rnd.nextFloat() - 0.5f) * 36f
-            val len = w * (0.13f + 0.04f * rnd.nextFloat())
-            val dx = len * 0.866f
-            val count = ceil(w * 1.7f / dx).toInt() + 2
-            val color = pal.tone(2 + rnd.nextInt(2), (rnd.nextInt(3) - 1) * 22f)
-            val x0 = w / 2f - count * dx / 2f
-            val px = FloatArray(count)
-            val py = FloatArray(count)
-            for (i in 0 until count) {
-                px[i] = x0 + i * dx
-                py[i] = cy + (if (i % 2 == 0) -0.25f else 0.25f) * len
-            }
-            c.save()
-            c.rotate(angle, w / 2f, cy)
-            paint.color = color
-            path.reset()
-            path.moveTo(px[0], py[0])
-            for (i in 1 until count) path.lineTo(px[i], py[i])
-            c.drawPath(path, paint)
-            for (i in 1 until count - 1) {
-                val roll = rnd.nextInt(100)
-                val up = i % 2 == 0
-                if (roll < 22) {
-                    // double bond: a shorter parallel line on the inner side of the zigzag
-                    val sx = px[i + 1] - px[i]
-                    val sy = py[i + 1] - py[i]
-                    val l = hypot(sx, sy)
-                    val nx = -sy / l
-                    val ny = sx / l
-                    val off = bondW * 2.4f * (if (up) 1f else -1f)
-                    c.drawLine(
-                        px[i] + sx * 0.14f + nx * off, py[i] + sy * 0.14f + ny * off,
-                        px[i + 1] - sx * 0.14f + nx * off, py[i + 1] - sy * 0.14f + ny * off, paint
-                    )
-                } else if (roll < 48) {
-                    // branch pointing away from the chain, ending in a hetero atom
-                    val dir = if (up) -1f else 1f
-                    val bx = px[i]
-                    val by = py[i] + dir * len * 0.95f
-                    c.drawLine(px[i], py[i], bx, by, paint)
-                    if (rnd.nextBoolean()) {
-                        c.drawLine(px[i] + bondW * 2.4f, py[i], bx + bondW * 2.4f, by, paint)
-                    }
-                    paint.style = Paint.Style.FILL
-                    paint.color = pal.accent(rnd.nextInt(3))
-                    c.drawCircle(bx, by, len * 0.17f, paint)
-                    paint.style = Paint.Style.STROKE
-                    paint.color = color
-                } else if (roll < 56) {
-                    // hetero atom inside the chain
-                    paint.style = Paint.Style.FILL
-                    paint.color = pal.accent(rnd.nextInt(3))
-                    c.drawCircle(px[i], py[i], len * 0.16f, paint)
-                    paint.style = Paint.Style.STROKE
-                    paint.color = color
-                }
-            }
-            c.restore()
+        // glossy rim
+        paint.strokeWidth = ringW
+        paint.shader = LinearGradient(
+            0f, h * 0.3f, w, h, deepRing, ColorUtils.blendARGB(deepRing, pal.tone(3, 25f), 0.5f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawCircle(cx, cy, radius + ringW * 0.5f, paint)
+        paint.shader = null
+        paint.strokeWidth = max(2f, 3.2f * unit)
+        paint.color = ColorUtils.setAlphaComponent(pal.rim, 210)
+        paint.maskFilter = BlurMaskFilter(max(3f, 5f * unit), BlurMaskFilter.Blur.NORMAL)
+        c.drawCircle(cx, cy, radius - 2f * unit, paint)
+        paint.maskFilter = null
+        paint.strokeWidth = max(1.2f, 1.6f * unit)
+        paint.color = ColorUtils.setAlphaComponent(pal.rim, 240)
+        c.drawCircle(cx, cy, radius - 2f * unit, paint)
+        paint.style = Paint.Style.FILL
+
+        // sparkling dust, thickest next to the rim
+        val tries = n * 90
+        for (k in 0 until tries) {
+            val th = rnd.nextFloat() * TWO_PI
+            val depth = rnd.nextFloat().pow(2.2f) * w * 0.45f
+            val r = radius - ringW * 0.2f - depth
+            val x = cx + r * cos(th)
+            val y = cy + r * sin(th)
+            val size = (0.7f + 1.7f * rnd.nextFloat().pow(3f)) * unit
+            val alpha = (70 + 170 * rnd.nextFloat()).toInt()
+            if (x < 0f || x > w || y < 0f || y > h) continue
+            paint.color = ColorUtils.setAlphaComponent(pal.rim, alpha)
+            c.drawCircle(x, y, max(0.8f, size), paint)
         }
+        c.restore()
     }
 }

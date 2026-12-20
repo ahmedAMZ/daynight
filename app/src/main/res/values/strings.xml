@@ -78,7 +78,6 @@
     <string name="style_arches">Arches</string>
     <string name="style_dots">Dots</string>
     <string name="style_flow">Flow</string>
-    <string name="style_pills">Pills</string>
     <string name="import_label">AZ walls (Light / Dark)</string>
     <string name="import_title">Set as wallpaper</string>
     <string name="import_light">Light wallpaper</string>
@@ -114,12 +113,12 @@
     <string name="made_by">Designed &amp; developed by</string>
     <string name="author_name">Ahmed Abd El-Aziz</string>
     <string name="made_in_egypt">Made in Egypt 🇪🇬❤️</string>
-    <string name="style_benzene">Benzene rings</string>
-    <string name="style_labware">Lab glassware</string>
-    <string name="style_crystal">Inorganic crystals</string>
-    <string name="style_molecule">Organic compounds</string>
     <string name="color_custom">Custom color</string>
     <string name="color_hex">Hex code</string>
     <string name="color_apply">Apply</string>
     <string name="color_cancel">Cancel</string>
+    <string name="style_ornament">Islamic ornament</string>
+    <string name="style_ripples">Ripples</string>
+    <string name="style_layers">Layers</string>
+    <string name="style_arc">Arc</string>
 </resources>

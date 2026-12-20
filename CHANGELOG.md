@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0
+- Live wallpaper: the sun and moon now have a small, soft, natural glow (a smooth gradient) instead of rings.
+- Generator: removed Benzene rings, Lab glassware, Organic compounds, Inorganic crystals and Pills.
+- Generator: new Islamic ornament style (eight-pointed stars in octagons, inspired by Islamic architecture).
+- Generator: new Ripples, Layers and Arc styles (inspired by the pictures you sent).
+- Generator: Contour uses a single shape for all its waves, one group at the top and one at the bottom, and the two groups never touch.
+
 ## 1.6.0
 - The app is now called AZ walls.
 - Live wallpaper: the sun and moon no longer animate. Thin, small, softly glowing rings now surround them, in the color of the sun or the moon.

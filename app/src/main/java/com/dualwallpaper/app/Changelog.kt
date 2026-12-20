@@ -6,6 +6,27 @@ class Release(val version: String, val en: List<String>, val ar: List<String>)
 object Changelog {
     val releases: List<Release> = listOf(
         Release(
+            "1.7.0",
+            en = listOf(
+                "Live wallpaper: the sun and moon now have a small, soft, natural glow (a smooth gradient) instead of rings.",
+                "Generator: removed Benzene rings, Lab glassware, Organic compounds, Inorganic crystals and Pills.",
+                "Generator: new Islamic ornament style, inspired by the geometric patterns of Islamic architecture (eight-pointed stars in octagons).",
+                "Generator: new Ripples style (flowing waves with a light band, a deep band and fine ripples).",
+                "Generator: new Layers style (interlocking rounded layers with softly glowing edges; pale in light mode, deep in dark mode).",
+                "Generator: new Arc style (a big glowing disc with a glossy rim and sparkling dust).",
+                "Generator: Contour uses a single shape for all its waves, one group at the top and one at the bottom, and the two groups never touch."
+            ),
+            ar = listOf(
+                "الخلفية الحية: أصبح حول الشمس والقمر توهج صغير ناعم وطبيعي (تدرج سلس) بدل الحلقات.",
+                "المولّد: حذف حلقات البنزين وأدوات المعمل والمركبات العضوية والبلورات غير العضوية والكبسولات.",
+                "المولّد: ستايل جديد زخارف إسلامية مستوحى من النقوش الهندسية في العمارة الإسلامية (نجوم ثمانية داخل مثمنات).",
+                "المولّد: ستايل جديد تموجات (موجات منسابة مع شريط فاتح وشريط داكن وتموجات دقيقة).",
+                "المولّد: ستايل جديد طبقات (طبقات مستديرة متداخلة بحواف مضيئة ناعمة؛ فاتحة في الوضع النهاري وعميقة في الليلي).",
+                "المولّد: ستايل جديد قوس مضيء (قرص كبير متوهج بإطار لامع وغبار متلألئ).",
+                "المولّد: ستايل Contour أصبح يستخدم شكلاً واحداً لكل التموجات، مجموعة في الأعلى ومجموعة في الأسفل، ولا تلتصق المجموعتان ببعضهما."
+            )
+        ),
+        Release(
             "1.6.0",
             en = listOf(
                 "The app is now called AZ walls.",

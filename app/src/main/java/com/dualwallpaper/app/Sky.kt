@@ -307,7 +307,6 @@ class SkyRenderer(private val preset: Int) {
             }
         }
 
-        val ringUnit = w / 540f
         val twoPi = (2.0 * PI).toFloat()
 
         // moon (opposite the sun) with its real phase for today's date
@@ -319,13 +318,7 @@ class SkyRenderer(private val preset: Int) {
             val illum = (1f - phaseCos) / 2f
             val moonLight = 0xFFF4F1E4.toInt()
             val ring = 0xFFDDE6FF.toInt()
-            paint.shader = RadialGradient(
-                moonX, moonY, r * 4f,
-                ColorUtils.setAlphaComponent(ring, ((20 + 60 * illum) * moonAlpha).toInt().coerceIn(0, 255)),
-                ColorUtils.setAlphaComponent(ring, 0), Shader.TileMode.CLAMP
-            )
-            c.drawCircle(moonX, moonY, r * 4f, paint)
-            paint.shader = null
+            softGlow(c, moonX, moonY, r, ring, moonAlpha * (0.3f + 0.7f * illum) * 0.85f)
             // dark side of the disc (faint earthshine), so a new moon is still hinted
             paint.color = ColorUtils.setAlphaComponent(0xFF8C93AD.toInt(), (70 * moonAlpha).toInt())
             c.drawCircle(moonX, moonY, r, paint)
@@ -346,8 +339,6 @@ class SkyRenderer(private val preset: Int) {
             path.close()
             paint.color = ColorUtils.setAlphaComponent(moonLight, (255 * moonAlpha).toInt())
             c.drawPath(path, paint)
-            // thin glowing rings, softer when the moon is thin
-            glowRings(c, moonX, moonY, r, ring, moonAlpha * (0.25f + 0.75f * illum), ringUnit)
         }
 
         // sun disc
@@ -356,16 +347,9 @@ class SkyRenderer(private val preset: Int) {
             val sunColor = ColorUtils.blendARGB(
                 0xFFFFA64D.toInt(), 0xFFFFF6D6.toInt(), (sun.elevation.toFloat() / 25f).coerceIn(0f, 1f)
             )
-            paint.shader = RadialGradient(
-                sunX, sunY, r * 3f,
-                ColorUtils.setAlphaComponent(sunColor, (160 * sunVisible).toInt()),
-                ColorUtils.setAlphaComponent(sunColor, 0), Shader.TileMode.CLAMP
-            )
-            c.drawCircle(sunX, sunY, r * 3f, paint)
-            paint.shader = null
+            softGlow(c, sunX, sunY, r, sunColor, sunVisible)
             paint.color = ColorUtils.setAlphaComponent(sunColor, (255 * sunVisible).toInt())
             c.drawCircle(sunX, sunY, r, paint)
-            glowRings(c, sunX, sunY, r, sunColor, sunVisible, ringUnit)
         }
 
         when (preset) {
@@ -376,26 +360,27 @@ class SkyRenderer(private val preset: Int) {
         }
     }
 
-    /** Three thin, small, softly glowing rings around the sun or the moon (static). */
-    private fun glowRings(c: Canvas, x: Float, y: Float, r: Float, color: Int, amount: Float, unit: Float) {
+    /**
+     * Small natural glow around the sun or the moon: a bright core that fades out smoothly,
+     * like real light. There are no rings and no visible edge.
+     */
+    private fun softGlow(c: Canvas, x: Float, y: Float, r: Float, color: Int, amount: Float) {
         if (amount <= 0.01f) return
-        val saved = paint.style
-        paint.style = Paint.Style.STROKE
+        glowLayer(c, x, y, r * 5.0f, color, 0.28f * amount)
+        glowLayer(c, x, y, r * 2.3f, color, 0.62f * amount)
+    }
+
+    private fun glowLayer(c: Canvas, x: Float, y: Float, radius: Float, color: Int, strength: Float) {
+        fun a(f: Float): Int = ColorUtils.setAlphaComponent(color, (255f * strength * f).toInt().coerceIn(0, 255))
+        paint.shader = RadialGradient(
+            x, y, radius,
+            intArrayOf(a(1f), a(0.55f), a(0.22f), a(0.07f), a(0f)),
+            floatArrayOf(0f, 0.18f, 0.42f, 0.72f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        paint.style = Paint.Style.FILL
+        c.drawCircle(x, y, radius, paint)
         paint.shader = null
-        val radii = floatArrayOf(1.65f, 2.25f, 2.95f)
-        val alphas = floatArrayOf(110f, 80f, 55f)
-        for (k in 0..2) {
-            val rr = r * radii[k]
-            // soft glow
-            paint.strokeWidth = 5f * unit
-            paint.color = ColorUtils.setAlphaComponent(color, (alphas[k] * 0.35f * amount).toInt().coerceIn(0, 255))
-            c.drawCircle(x, y, rr, paint)
-            // crisp hairline
-            paint.strokeWidth = max(1f, 1.1f * unit)
-            paint.color = ColorUtils.setAlphaComponent(color, (alphas[k] * amount).toInt().coerceIn(0, 255))
-            c.drawCircle(x, y, rr, paint)
-        }
-        paint.style = saved
     }
 
     private fun horizonScene(c: Canvas, w: Float, h: Float, hy: Float, col: SkyColors) {
