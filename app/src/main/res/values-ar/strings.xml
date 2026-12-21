@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AZ walls</string>
+    <string name="app_name">DayNight</string>
     <string name="on">تشغيل</string>
     <string name="off">إيقاف</string>
     <string name="light">نهاري</string>
@@ -16,12 +16,12 @@
     <string name="wallpaper_saved">تم حفظ الخلفية</string>
     <string name="save_failed">تعذّر حفظ الصورة</string>
     <string name="about_title">عن التطبيق</string>
-    <string name="about_body">يبدّل AZ walls خلفية شاشة القفل والشاشة الرئيسية تلقائياً عند تغيّر ثيم الجهاز بين النهاري والليلي.\n\nلا يستخدم Wake Lock ولا منبهات، فلا يؤثر على وضع Deep Sleep.\n\nنصيحة: من أي تطبيق معرض اختر مشاركة (أو تعيين كـ) ثم AZ walls لاستخدام الصورة كخلفية نهارية أو ليلية.</string>
+    <string name="about_body">يبدّل DayNight خلفية شاشة القفل والشاشة الرئيسية تلقائياً عند تغيّر ثيم الجهاز بين النهاري والليلي.\n\nلا يستخدم Wake Lock ولا منبهات، فلا يؤثر على وضع Deep Sleep.\n\nنصيحة: من أي تطبيق معرض اختر مشاركة (أو تعيين كـ) ثم DayNight لاستخدام الصورة كخلفية نهارية أو ليلية.</string>
     <string name="version_format">الإصدار %1$s</string>
     <string name="close">إغلاق</string>
     <string name="back">رجوع</string>
     <string name="notif_channel">مراقبة الثيم</string>
-    <string name="notif_title">AZ walls يعمل</string>
+    <string name="notif_title">DayNight يعمل</string>
     <string name="notif_text">تبديل الخلفية مع ثيم الجهاز</string>
     <string name="generator_title">توليد خلفيات</string>
     <string name="gen_color">اللون</string>
@@ -51,7 +51,7 @@
     <string name="style_grain">حبيبات</string>
     <string name="style_edge">حواف</string>
     <string name="gen_save_device">حفظ في الجهاز</string>
-    <string name="gen_saved_device">تم الحفظ في Pictures/DualWallpaper</string>
+    <string name="gen_saved_device">تم الحفظ في Pictures/DayNight</string>
     <string name="gen_save_failed">تعذّر الحفظ</string>
     <string name="gen_favorite">حفظ داخل التطبيق</string>
     <string name="fav_saved">تم الحفظ في مكتبة التطبيق</string>
@@ -78,7 +78,7 @@
     <string name="style_arches">أقواس</string>
     <string name="style_dots">نقاط</string>
     <string name="style_flow">خيوط</string>
-    <string name="import_label">AZ walls (نهاري / ليلي)</string>
+    <string name="import_label">DayNight (نهاري / ليلي)</string>
     <string name="import_title">تعيين كخلفية</string>
     <string name="import_light">خلفية النهار</string>
     <string name="import_dark">خلفية الليل</string>
@@ -86,7 +86,7 @@
     <string name="import_failed">تعذّر فتح الصورة</string>
     <string name="cancel">إلغاء</string>
     <string name="live">حيّة</string>
-    <string name="live_service_label">السماء (AZ walls)</string>
+    <string name="live_service_label">السماء (DayNight)</string>
     <string name="live_hint">خلفية حيّة تتغير ألوانها مع الشمس حسب موقعك: شروق ونهار وغروب وليل بنجوم صغيرة. ترسم فقط أثناء تشغيل الشاشة.</string>
     <string name="live_time">وقت المعاينة: %1$s</string>
     <string name="live_now">الآن</string>

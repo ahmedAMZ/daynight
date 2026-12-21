@@ -142,8 +142,8 @@ fun LibraryScreen(onBack: () -> Unit) {
                             selected = null
                             scope.launch {
                                 val ok = withContext(Dispatchers.IO) {
-                                    val a = Gallery.saveFile(context, current.light, "DualWallpaper_${current.id}_light")
-                                    val b = Gallery.saveFile(context, current.dark, "DualWallpaper_${current.id}_dark")
+                                    val a = Gallery.saveFile(context, current.light, "DayNight_${current.id}_light")
+                                    val b = Gallery.saveFile(context, current.dark, "DayNight_${current.id}_dark")
                                     a && b
                                 }
                                 Toast.makeText(

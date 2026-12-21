@@ -28,7 +28,7 @@ object Backup {
             ZipOutputStream(BufferedOutputStream(output)).use { zip ->
                 val gen = Store.loadGen(context)
                 val settings = JSONObject()
-                settings.put("app", "DualWallpaper")
+                settings.put("app", "DayNight")
                 settings.put("appVersion", BuildConfig.VERSION_NAME)
                 settings.put("enabled", Store.isEnabled(context))
                 settings.put("genHue", gen.hue.toDouble())
@@ -64,7 +64,7 @@ object Backup {
         }
     }
 
-    /** Returns false if the file is not a DualWallpaper backup. */
+    /** Returns false if the file is not a DayNight (or older DualWallpaper) backup. */
     fun restore(context: Context, uri: Uri): Boolean {
         return try {
             var valid = false
@@ -75,7 +75,7 @@ object Backup {
                     val name = entry.name
                     if (name == "settings.json") {
                         val json = JSONObject(String(zip.readBytes(), Charsets.UTF_8))
-                        if (json.optString("app") == "DualWallpaper") {
+                        if (json.optString("app") == "DayNight" || json.optString("app") == "DualWallpaper") {
                             applySettings(context, json)
                             valid = true
                         }

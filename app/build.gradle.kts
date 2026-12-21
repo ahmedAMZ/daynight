@@ -18,7 +18,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.dualwallpaper.app"
+        applicationId = "com.daynight.app"
         minSdk = 31
         targetSdk = 35
         versionCode = appVersionCode

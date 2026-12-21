@@ -574,8 +574,8 @@ fun GeneratorScreen(onBack: () -> Unit) {
                                     val l = Generator.generate(screenW, screenH, h, s, st, sd, false, cn, kd)
                                     val d = Generator.generate(screenW, screenH, h, s, st, sd, true, cn, kd)
                                     val stamp = System.currentTimeMillis()
-                                    val a = Gallery.saveBitmap(context, l, "DualWallpaper_${stamp}_light")
-                                    val b = Gallery.saveBitmap(context, d, "DualWallpaper_${stamp}_dark")
+                                    val a = Gallery.saveBitmap(context, l, "DayNight_${stamp}_light")
+                                    val b = Gallery.saveBitmap(context, d, "DayNight_${stamp}_dark")
                                     l.recycle()
                                     d.recycle()
                                     a && b

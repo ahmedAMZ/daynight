@@ -408,7 +408,7 @@ fun MainScreen(onOpenGenerator: () -> Unit, onOpenLibrary: () -> Unit, onOpenAbo
                         onClick = {
                             showBackup = false
                             val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
-                            backupCreator.launch("DualWallpaper_backup_$stamp.zip")
+                            backupCreator.launch("DayNight_backup_$stamp.zip")
                         }
                     ) {
                         Text(stringResource(R.string.backup_create))

@@ -84,7 +84,7 @@ object Library {
     }
 }
 
-/** Saves images to the device gallery (Pictures/DualWallpaper). */
+/** Saves images to the device gallery (Pictures/DayNight). */
 object Gallery {
 
     private fun insert(
@@ -96,7 +96,7 @@ object Gallery {
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
             put(MediaStore.Images.Media.MIME_TYPE, mime)
-            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/DualWallpaper")
+            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/DayNight")
         }
         val resolver = context.contentResolver
         val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+- The app is now called DayNight, with the new package name com.daynight.app (it installs as a separate app: use Backup in the old one and Restore here).
+- Saved pictures go to Pictures/DayNight and backup files are named DayNight_backup. Older backups can still be restored.
+
 ## 1.8.0
 - Generator: removed the Layers and Arc styles.
 - Generator: Flow lines are a little thicker and colored with a harmonious ramp (hue drifts gently from line to line, soft warm touch at one end).

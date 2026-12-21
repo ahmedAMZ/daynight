@@ -6,6 +6,17 @@ class Release(val version: String, val en: List<String>, val ar: List<String>)
 object Changelog {
     val releases: List<Release> = listOf(
         Release(
+            "1.9.0",
+            en = listOf(
+                "The app is now called DayNight, with the new package name com.daynight.app (it installs as a separate app: use Backup in the old one and Restore here).",
+                "Saved pictures go to Pictures/DayNight and backup files are named DayNight_backup. Older backups can still be restored."
+            ),
+            ar = listOf(
+                "اسم التطبيق أصبح DayNight واسم الباكدج الجديد com.daynight.app (يُثبَّت كتطبيق منفصل: استخدم النسخ الاحتياطي في القديم ثم الاستعادة هنا).",
+                "الصور المحفوظة تذهب إلى Pictures/DayNight وملفات النسخ الاحتياطي تحمل اسم DayNight_backup، ويمكن استعادة النسخ القديمة."
+            )
+        ),
+        Release(
             "1.8.0",
             en = listOf(
                 "Generator: removed the Layers and Arc styles.",

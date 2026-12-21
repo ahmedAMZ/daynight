@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AZ walls</string>
+    <string name="app_name">DayNight</string>
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="light">Light</string>
@@ -16,12 +16,12 @@
     <string name="wallpaper_saved">Wallpaper saved</string>
     <string name="save_failed">Could not save the image</string>
     <string name="about_title">About</string>
-    <string name="about_body">AZ walls switches the Lock screen and Home screen wallpaper automatically when the device theme changes between Light and Dark.\n\nIt uses no wake locks and no alarms, so it does not affect deep sleep.\n\nTip: in any gallery app choose Share (or Set as) and pick AZ walls to use an image as the Light or Dark wallpaper.</string>
+    <string name="about_body">DayNight switches the Lock screen and Home screen wallpaper automatically when the device theme changes between Light and Dark.\n\nIt uses no wake locks and no alarms, so it does not affect deep sleep.\n\nTip: in any gallery app choose Share (or Set as) and pick DayNight to use an image as the Light or Dark wallpaper.</string>
     <string name="version_format">Version %1$s</string>
     <string name="close">Close</string>
     <string name="back">Back</string>
     <string name="notif_channel">Theme watcher</string>
-    <string name="notif_title">AZ walls is on</string>
+    <string name="notif_title">DayNight is on</string>
     <string name="notif_text">Switching the wallpaper with the device theme</string>
     <string name="generator_title">Generate wallpapers</string>
     <string name="gen_color">Color</string>
@@ -51,7 +51,7 @@
     <string name="style_grain">Grain</string>
     <string name="style_edge">Edges</string>
     <string name="gen_save_device">Save to device</string>
-    <string name="gen_saved_device">Saved to Pictures/DualWallpaper</string>
+    <string name="gen_saved_device">Saved to Pictures/DayNight</string>
     <string name="gen_save_failed">Could not save</string>
     <string name="gen_favorite">Save in the app</string>
     <string name="fav_saved">Saved in the app library</string>
@@ -78,7 +78,7 @@
     <string name="style_arches">Arches</string>
     <string name="style_dots">Dots</string>
     <string name="style_flow">Flow</string>
-    <string name="import_label">AZ walls (Light / Dark)</string>
+    <string name="import_label">DayNight (Light / Dark)</string>
     <string name="import_title">Set as wallpaper</string>
     <string name="import_light">Light wallpaper</string>
     <string name="import_dark">Dark wallpaper</string>
@@ -86,7 +86,7 @@
     <string name="import_failed">Could not open the image</string>
     <string name="cancel">Cancel</string>
     <string name="live">Live</string>
-    <string name="live_service_label">Sky (AZ walls)</string>
+    <string name="live_service_label">Sky (DayNight)</string>
     <string name="live_hint">A live wallpaper whose colors follow the sun at your location: sunrise, day, sunset and a night sky with small stars. It only draws while the screen is on.</string>
     <string name="live_time">Preview time: %1$s</string>
     <string name="live_now">Now</string>

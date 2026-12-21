@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DualWallpaper"
+rootProject.name = "DayNight"
 include(":app")
