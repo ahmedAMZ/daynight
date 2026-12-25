@@ -43,6 +43,12 @@ object Store {
         prefs(context).edit().putString("gen_colors", colors).apply()
     }
 
+    fun swipeTipDone(context: Context): Boolean = prefs(context).getBoolean("tip_swipe_done", false)
+
+    fun setSwipeTipDone(context: Context, done: Boolean) {
+        prefs(context).edit().putBoolean("tip_swipe_done", done).apply()
+    }
+
     fun genSize(context: Context): Float = prefs(context).getFloat("gen_size", 1f)
 
     fun setGenSize(context: Context, size: Float) {

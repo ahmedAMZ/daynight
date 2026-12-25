@@ -149,4 +149,6 @@
     <string name="lib_share">Share</string>
     <string name="gen_size">Shape size</string>
     <string name="gen_color_hint">Long-press a saved color to delete it.</string>
+    <string name="gen_tip_swipe">Tip: swipe the previews left for the next wallpaper (a new one is generated after the last) and right to go back.</string>
+    <string name="gen_tip_gotit">Got it</string>
 </resources>

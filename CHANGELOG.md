@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.29.0
+- المولّد: أزرار العشوائي والتعيين كخلفية والحفظ على الجهاز والقلب في شريط أيقونات واحد فوق شريط الألوان والأشكال.
+- Generator: Shuffle, Set as wallpaper, Save to device and the heart in one icon bar above the Colors / Style / Shapes bar.
+
+## 1.28.0
+- المولّد: أشكال Shapes أكبر، والمعاينة تملأ المساحة الفارغة.
+- Generator: bigger shapes in the Shapes style; the previews fill the free space above the buttons.
+
+## 1.27.0
+- المولّد: الأشكال في ستايل Shapes أكبر قليلاً، والتنقل بين الخلفيات بالسحب يميناً ويساراً مع نصيحة توضيحية.
+- Generator: bigger shapes in the Shapes style; swipe the previews left / right to browse wallpapers, with a tip.
+
 ## 1.26.0
 - المولّد: شريط عائم يشبه محرر الصور، ونوافذ الألوان والنمط والأشكال تنبثق من نفس الزر.
 - Generator: floating toolbar like a photo editor. The Colors, Style and Shapes windows grow out of the button you tap.

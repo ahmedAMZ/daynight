@@ -149,4 +149,6 @@
     <string name="lib_share">مشاركة</string>
     <string name="gen_size">حجم الأشكال</string>
     <string name="gen_color_hint">اضغط مطولاً على لون محفوظ لحذفه.</string>
+    <string name="gen_tip_swipe">نصيحة: اسحب المعاينة لليسار للخلفية التالية (وتتولّد خلفية جديدة بعد آخر خلفية) ولليمين للرجوع للسابقة.</string>
+    <string name="gen_tip_gotit">تمام</string>
 </resources>

@@ -616,9 +616,12 @@ object Generator {
         val ch = h / 6f
         val cells = (0 until 15).shuffled(rnd).take(n)
         for (cell in cells) {
-            val cx = cw * (cell % 3 + 0.5f + (rnd.nextFloat() - 0.5f) * 0.12f)
+            val radius = (min(cw, ch) * lerp(0.46f, 0.62f, rnd.nextFloat()) * pal.size)
+                .coerceAtMost(min(cw, ch) * 0.75f)
+            // keep the bigger shapes inside the screen horizontally
+            val cx = (cw * (cell % 3 + 0.5f + (rnd.nextFloat() - 0.5f) * 0.12f))
+                .coerceIn(radius * 0.85f, w - radius * 0.85f)
             val cy = ch * (cell / 3 + 1.5f + (rnd.nextFloat() - 0.5f) * 0.12f)
-            val radius = min(cw, ch) * lerp(0.28f, 0.40f, rnd.nextFloat()) * pal.size
             val rotation = rnd.nextFloat() * 360f
             val kind = pool[rnd.nextInt(pool.size)]
             val color = pal.tone(1 + rnd.nextInt(3), (rnd.nextInt(3) - 1) * 16f)

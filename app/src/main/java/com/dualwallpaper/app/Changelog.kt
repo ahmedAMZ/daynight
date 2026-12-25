@@ -6,6 +6,33 @@ class Release(val version: String, val en: List<String>, val ar: List<String>)
 object Changelog {
     val releases: List<Release> = listOf(
         Release(
+            "1.29.0",
+            en = listOf("Generator: Shuffle, Set as wallpaper, Save to device and the heart are now one bar of icons, right above the Colors / Style / Shapes bar."),
+            ar = listOf("المولّد: أزرار العشوائي والتعيين كخلفية والحفظ على الجهاز والقلب أصبحت في شريط واحد من الأيقونات فوق شريط الألوان والنمط والأشكال مباشرة.")
+        ),
+        Release(
+            "1.28.0",
+            en = listOf(
+                "Generator: the shapes in the Shapes style are bigger again.",
+                "Generator: the previews now grow to fill all the free space above the buttons."
+            ),
+            ar = listOf(
+                "المولّد: الأشكال في ستايل Shapes أصبحت أكبر مرة أخرى.",
+                "المولّد: المعاينة أصبحت تكبر لتملأ كل المساحة الفارغة فوق الأزرار."
+            )
+        ),
+        Release(
+            "1.27.0",
+            en = listOf(
+                "Generator: the shapes in the Shapes style are a little bigger.",
+                "Generator: swipe the previews left or right to browse the generated wallpapers (instead of the arrows). A tip explains it the first time, and a counter shows where you are."
+            ),
+            ar = listOf(
+                "المولّد: الأشكال في ستايل Shapes أصبحت أكبر قليلاً.",
+                "المولّد: اسحب المعاينة يميناً أو يساراً للتنقل بين الخلفيات المولّدة بدل الأسهم. نصيحة توضح ذلك أول مرة، وعدّاد يبيّن موضعك."
+            )
+        ),
+        Release(
             "1.26.0",
             en = listOf("Generator: floating toolbar like a photo editor. The Colors, Style and Shapes windows now grow out of the button you tap."),
             ar = listOf("المولّد: شريط عائم يشبه محرر الصور. نوافذ الألوان والنمط والأشكال تنبثق الآن من نفس الزر الذي تضغط عليه.")

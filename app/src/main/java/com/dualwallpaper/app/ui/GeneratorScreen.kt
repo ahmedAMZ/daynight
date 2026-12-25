@@ -1,5 +1,15 @@
 package com.dualwallpaper.app.ui
 
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -208,6 +218,7 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
     }
     var idx by remember { mutableIntStateOf(0) }
     var showColorDialog by remember { mutableStateOf(false) }
+    var swipeTipDone by remember { mutableStateOf(Store.swipeTipDone(context)) }
     var customColors by remember {
         mutableStateOf(Store.customColors(context).split(";").mapNotNull { entry ->
             val p = entry.split(":")
@@ -300,7 +311,32 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
         applyParams(p)
     }
 
-    val previewHeight: Dp = (LocalConfiguration.current.screenHeightDp * 0.38f).dp
+    val swipeX = remember { Animatable(0f) }
+    val swipeThreshold = with(LocalDensity.current) { 70.dp.toPx() }
+
+    // Swipe on the previews: left = next (a new one after the last), right = previous.
+    fun finishSwipe(total: Float) {
+        val next = total < 0f
+        val canGo = if (next) true else idx > 0
+        if (abs(total) >= swipeThreshold && !busy && canGo) {
+            if (!swipeTipDone) {
+                swipeTipDone = true
+                Store.setSwipeTipDone(context, true)
+            }
+            if (next) {
+                if (idx < history.size - 1) goTo(idx + 1) else generateNew()
+            } else {
+                goTo(idx - 1)
+            }
+            scope.launch {
+                swipeX.snapTo(if (next) 160f else -160f)
+                swipeX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy))
+            }
+        } else {
+            scope.launch { swipeX.animateTo(0f, spring()) }
+        }
+    }
+    val onSwipeEnd = rememberUpdatedState<(Float) -> Unit> { finishSwipe(it) }
     val ratio = screenW.toFloat() / screenH
 
     if (showColorDialog) {
@@ -342,54 +378,93 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
             )
         }
 
-        // Smaller previews with previous / next arrows.
-        Row(
+        // Previews fill all the free space; swipe left / right to browse the generated wallpapers.
+        BoxWithConstraints(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
-                onClick = { if (idx > 0) goTo(idx - 1) },
-                enabled = idx > 0 && !busy
+            val byHeight = maxHeight - 36.dp
+            val byWidth = (maxWidth - 36.dp) / (2f * ratio)
+            val cardH = maxOf(minOf(byHeight, byWidth), 120.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        var total = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { total = 0f },
+                            onDragEnd = { onSwipeEnd.value(total) },
+                            onDragCancel = { onSwipeEnd.value(0f) },
+                            onHorizontalDrag = { change, amount ->
+                                change.consume()
+                                total += amount
+                                scope.launch { swipeX.snapTo(swipeX.value + amount * 0.6f) }
+                            }
+                        )
+                    }
+                    .offset { IntOffset(swipeX.value.roundToInt(), 0) },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.gen_prev)
+                PreviewCard(
+                    label = stringResource(R.string.light),
+                    bitmap = light,
+                    ratio = ratio,
+                    height = cardH
                 )
-            }
-            PreviewCard(
-                label = stringResource(R.string.light),
-                bitmap = light,
-                ratio = ratio,
-                height = previewHeight
-            )
-            Spacer(Modifier.width(10.dp))
-            PreviewCard(
-                label = stringResource(R.string.dark),
-                bitmap = dark,
-                ratio = ratio,
-                height = previewHeight
-            )
-            IconButton(
-                onClick = { if (idx < history.size - 1) goTo(idx + 1) else generateNew() },
-                enabled = !busy
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = stringResource(R.string.gen_next)
+                Spacer(Modifier.width(14.dp))
+                PreviewCard(
+                    label = stringResource(R.string.dark),
+                    bitmap = dark,
+                    ratio = ratio,
+                    height = cardH
                 )
             }
         }
 
-        Spacer(Modifier.weight(1f))
+        Text(
+            text = "${idx + 1} / ${history.size}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
 
-        // Actions pinned at the bottom.
+        AnimatedVisibility(visible = !swipeTipDone) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("\u21C6", style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = stringResource(R.string.gen_tip_swipe),
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = {
+                        swipeTipDone = true
+                        Store.setSwipeTipDone(context, true)
+                    }) {
+                        Text(stringResource(R.string.gen_tip_gotit))
+                    }
+                }
+            }
+        }
+
+        // Actions: one compact bar of icons, right above the Colors / Style / Shapes bar.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (editId != null) {
@@ -427,21 +502,30 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                     Text(stringResource(R.string.lib_save_changes))
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                OutlinedButton(
-                    onClick = { generateNew() },
-                    enabled = !busy,
-                    modifier = Modifier.weight(1f)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    Text(stringResource(R.string.gen_shuffle))
-                }
-                Button(
-                    enabled = !busy,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
+                    IconButton(
+                        onClick = { generateNew() },
+                        enabled = !busy
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_action_shuffle),
+                            contentDescription = stringResource(R.string.gen_shuffle)
+                        )
+                    }
+                    FilledIconButton(
+                        enabled = !busy,
+                        onClick = {
                         val h = hue
                         val s = sat
                         val st = style
@@ -471,21 +555,15 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                             }
                         }
                     }
-                ) {
-                    Text(stringResource(R.string.gen_use))
-                }
-            }
-
-            // Save to device + heart (save inside the app)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                FilledTonalButton(
-                    enabled = !busy,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_action_wallpaper),
+                            contentDescription = stringResource(R.string.gen_use)
+                        )
+                    }
+                    IconButton(
+                        enabled = !busy,
+                        onClick = {
                         val h = hue
                         val s = sat
                         val st = style
@@ -512,13 +590,16 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                             toast(if (ok) R.string.gen_saved_device else R.string.gen_save_failed)
                         }
                     }
-                ) {
-                    Text(stringResource(R.string.gen_save_device))
-                }
-                IconButton(
-                    // Saving a favorite leaves the other buttons alone, so nothing flashes.
-                    enabled = !busy,
-                    onClick = heart@{
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_action_download),
+                            contentDescription = stringResource(R.string.gen_save_device)
+                        )
+                    }
+                    IconButton(
+                        // Saving a favorite leaves the other buttons alone, so nothing flashes.
+                        enabled = !busy,
+                        onClick = heart@{
                         if (favBusy) return@heart
                         val key = currentKey
                         val recipe = Recipe(hue, sat, resolvedStyle.name, seed, shownCount, kinds.joinToString(",") { it.name }, shapeSize)
@@ -563,18 +644,19 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                             }
                         }
                     }
-                ) {
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = stringResource(R.string.gen_favorite),
-                        tint = if (isFavorite) Color(0xFFFF1744) else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(30.dp)
-                            .graphicsLayer {
-                                scaleX = heartScale.value
-                                scaleY = heartScale.value
-                            }
-                    )
+                    ) {
+                        Icon(
+                            imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                            contentDescription = stringResource(R.string.gen_favorite),
+                            tint = if (isFavorite) Color(0xFFFF1744) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .size(26.dp)
+                                .graphicsLayer {
+                                    scaleX = heartScale.value
+                                    scaleY = heartScale.value
+                                }
+                        )
+                    }
                 }
             }
         }
