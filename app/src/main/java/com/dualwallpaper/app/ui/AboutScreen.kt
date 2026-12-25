@@ -108,6 +108,8 @@ fun AboutScreen(onBack: () -> Unit) {
                 }
             }
 
+            UpdateCard()
+
             Text(
                 text = stringResource(R.string.changes_title),
                 style = MaterialTheme.typography.titleLarge,

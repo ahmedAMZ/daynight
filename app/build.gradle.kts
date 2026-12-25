@@ -23,6 +23,9 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersionName
+        // "owner/repo" whose GitHub Releases feed the in-app updater (set by GitHub Actions).
+        val repo = System.getenv("GITHUB_REPOSITORY") ?: ""
+        buildConfigField("String", "GITHUB_REPO", "\"$repo\"")
     }
 
     // One fixed keystore for debug AND release so every update installs over the old one.

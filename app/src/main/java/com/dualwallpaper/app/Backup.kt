@@ -20,7 +20,7 @@ import java.util.zip.ZipOutputStream
  */
 object Backup {
     private val CURRENT_NAME = Regex("wallpaper_(light|dark)\\.jpg")
-    private val LIBRARY_NAME = Regex("\\d+_(light|dark)\\.jpg")
+    private val LIBRARY_NAME = Regex("\\d+(_(light|dark)\\.jpg|\\.json)")
 
     fun create(context: Context, uri: Uri): Boolean {
         return try {
@@ -54,7 +54,7 @@ object Backup {
                     val f = Store.file(context, mode)
                     if (f.exists()) putFile(zip, "current/" + f.name, f)
                 }
-                for (f in Library.files(context)) {
+                for (f in Library.backupFiles(context)) {
                     putFile(zip, "library/" + f.name, f)
                 }
             }

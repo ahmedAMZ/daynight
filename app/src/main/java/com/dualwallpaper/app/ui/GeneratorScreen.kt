@@ -1,5 +1,12 @@
 package com.dualwallpaper.app.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.graphics.graphicsLayer
+import com.dualwallpaper.app.Recipe
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
@@ -132,7 +139,7 @@ private fun savedKinds(context: android.content.Context, target: GenStyle): List
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun GeneratorScreen(onBack: () -> Unit) {
+fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -141,18 +148,22 @@ fun GeneratorScreen(onBack: () -> Unit) {
     val previewH = (previewW.toLong() * screenH / screenW).toInt()
 
     val saved = remember { Store.loadGen(context) }
-    val initialStyle = remember { styleFromName(saved.style) }
-    val initialSeed = remember { System.nanoTime() }
+    val edit = remember { editId?.let { Library.recipe(context, it) } }
+    val initialStyle = remember { styleFromName(edit?.style ?: saved.style) }
+    val initialSeed = remember { edit?.seed ?: System.nanoTime() }
     val initialCount = remember {
-        savedCount(context, initialStyle ?: Generator.resolveStyle(null, initialSeed))
+        edit?.count ?: savedCount(context, initialStyle ?: Generator.resolveStyle(null, initialSeed))
     }
 
     val initialKinds = remember {
-        savedKinds(context, initialStyle ?: Generator.resolveStyle(null, initialSeed))
+        val stored = edit?.kinds.orEmpty().split(",").mapNotNull { name ->
+            ShapeKind.values().firstOrNull { it.name == name }
+        }
+        stored.ifEmpty { savedKinds(context, initialStyle ?: Generator.resolveStyle(null, initialSeed)) }
     }
 
-    var hue by remember { mutableFloatStateOf(saved.hue) }
-    var sat by remember { mutableFloatStateOf(saved.sat) }
+    var hue by remember { mutableFloatStateOf(edit?.hue ?: saved.hue) }
+    var sat by remember { mutableFloatStateOf(edit?.sat ?: saved.sat) }
     var count by remember { mutableIntStateOf(initialCount) }
     var style by remember { mutableStateOf(initialStyle) }
     var seed by remember { mutableLongStateOf(initialSeed) }
@@ -160,13 +171,15 @@ fun GeneratorScreen(onBack: () -> Unit) {
     var light by remember { mutableStateOf<Bitmap?>(null) }
     var dark by remember { mutableStateOf<Bitmap?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var favKey by remember { mutableStateOf<String?>(null) }
-    var favId by remember { mutableStateOf<String?>(null) }
+    // Saved pairs of this session: generator state -> library id.
+    val favorites = remember { mutableStateMapOf<String, String>() }
+    var favBusy by remember { mutableStateOf(false) }
+    val heartScale = remember { Animatable(1f) }
     var tab by remember { mutableIntStateOf(0) }
 
     // History of generated wallpapers, for the previous / next arrows.
     val history = remember {
-        mutableStateListOf(Params(saved.hue, saved.sat, initialStyle, initialSeed, initialCount, initialKinds))
+        mutableStateListOf(Params(hue, sat, initialStyle, initialSeed, initialCount, initialKinds))
     }
     var idx by remember { mutableIntStateOf(0) }
     var showColorDialog by remember { mutableStateOf(false) }
@@ -206,7 +219,10 @@ fun GeneratorScreen(onBack: () -> Unit) {
     val countSpec = Generator.spec(resolvedStyle)
     val shownCount = count.coerceIn(countSpec.min, countSpec.max)
     val currentKey = "$hue|$sat|${style?.name}|$seed|$shownCount|${kinds.joinToString(",") { it.name }}"
-    val isFavorite = favKey == currentKey
+    val isFavorite = favorites.containsKey(currentKey)
+    LaunchedEffect(Unit) {
+        if (edit != null && editId != null) favorites[currentKey] = editId
+    }
 
     fun toast(resId: Int) {
         Toast.makeText(context, resId, Toast.LENGTH_SHORT).show()
@@ -502,6 +518,41 @@ fun GeneratorScreen(onBack: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (editId != null) {
+                Button(
+                    enabled = !busy && !favBusy,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        val key = currentKey
+                        val recipe = Recipe(hue, sat, resolvedStyle.name, seed, shownCount, kinds.joinToString(",") { it.name })
+                        val st = style
+                        val kd = kinds
+                        scope.launch {
+                            busy = true
+                            val ok = withContext(Dispatchers.IO) {
+                                try {
+                                    val l = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, false, recipe.count, kd)
+                                    val d = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, true, recipe.count, kd)
+                                    val done = Library.add(context, l, d, recipe, editId) != null
+                                    l.recycle()
+                                    d.recycle()
+                                    done
+                                } catch (e: Throwable) {
+                                    false
+                                }
+                            }
+                            if (ok) {
+                                favorites.entries.removeAll { it.value == editId }
+                                favorites[key] = editId
+                            }
+                            busy = false
+                            toast(if (ok) R.string.fav_updated else R.string.gen_save_failed)
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.lib_save_changes))
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -591,29 +642,35 @@ fun GeneratorScreen(onBack: () -> Unit) {
                     Text(stringResource(R.string.gen_save_device))
                 }
                 IconButton(
+                    // Saving a favorite leaves the other buttons alone, so nothing flashes.
                     enabled = !busy,
-                    onClick = {
+                    onClick = heart@{
+                        if (favBusy) return@heart
                         val key = currentKey
-                        val h = hue
-                        val s = sat
+                        val recipe = Recipe(hue, sat, resolvedStyle.name, seed, shownCount, kinds.joinToString(",") { it.name })
                         val st = style
-                        val sd = seed
-                        val cn = shownCount
                         val kd = kinds
-                        val existing = favId
-                        scope.launch {
-                            busy = true
-                            if (favKey == key && existing != null) {
+                        val existing = favorites[key]
+                        favBusy = true
+                        if (existing != null) {
+                            favorites.remove(key)
+                            scope.launch {
                                 withContext(Dispatchers.IO) { Library.delete(context, existing) }
-                                favKey = null
-                                favId = null
+                                favBusy = false
                                 toast(R.string.fav_removed)
-                            } else {
+                            }
+                        } else {
+                            favorites[key] = "" // turns red at once
+                            scope.launch {
+                                heartScale.snapTo(0.7f)
+                                heartScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                            }
+                            scope.launch {
                                 val id = withContext(Dispatchers.IO) {
                                     try {
-                                        val l = Generator.generate(screenW, screenH, h, s, st, sd, false, cn, kd)
-                                        val d = Generator.generate(screenW, screenH, h, s, st, sd, true, cn, kd)
-                                        val newId = Library.add(context, l, d)
+                                        val l = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, false, recipe.count, kd)
+                                        val d = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, true, recipe.count, kd)
+                                        val newId = Library.add(context, l, d, recipe)
                                         l.recycle()
                                         d.recycle()
                                         newId
@@ -622,23 +679,27 @@ fun GeneratorScreen(onBack: () -> Unit) {
                                     }
                                 }
                                 if (id != null) {
-                                    favKey = key
-                                    favId = id
+                                    favorites[key] = id
                                     toast(R.string.fav_saved)
                                 } else {
+                                    favorites.remove(key)
                                     toast(R.string.gen_save_failed)
                                 }
+                                favBusy = false
                             }
-                            busy = false
                         }
                     }
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Favorite,
+                        imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                         contentDescription = stringResource(R.string.gen_favorite),
-                        tint = if (isFavorite) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(30.dp)
+                        tint = if (isFavorite) Color(0xFFFF1744) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(30.dp)
+                            .graphicsLayer {
+                                scaleX = heartScale.value
+                                scaleY = heartScale.value
+                            }
                     )
                 }
             }
@@ -647,6 +708,16 @@ fun GeneratorScreen(onBack: () -> Unit) {
 }
 
 private fun styleLabel(style: GenStyle?): Int = when (style) {
+    GenStyle.MOLECULE -> R.string.style_chem_molecule
+    GenStyle.BENZENE -> R.string.style_chem_benzene
+    GenStyle.ATOM -> R.string.style_chem_atom
+    GenStyle.MOSQUE -> R.string.style_mosque
+    GenStyle.NIGHT_MOSQUE -> R.string.style_night_mosque
+    GenStyle.MIHRAB -> R.string.style_mihrab
+    GenStyle.LANTERNS -> R.string.style_lanterns
+    GenStyle.DUNES -> R.string.style_dunes
+    GenStyle.LEAVES -> R.string.style_leaves
+    GenStyle.STARS -> R.string.style_stars
     null -> R.string.style_random
     GenStyle.BLOBS -> R.string.style_blobs
     GenStyle.SHAPES -> R.string.style_shapes
@@ -660,6 +731,7 @@ private fun styleLabel(style: GenStyle?): Int = when (style) {
     GenStyle.FLOW -> R.string.style_flow
     GenStyle.ORNAMENT -> R.string.style_ornament
     GenStyle.RIPPLES -> R.string.style_ripples
+    GenStyle.LIQUID -> R.string.style_liquid
 }
 
 /** Tile that shows one Material-style shape and toggles it on / off. */

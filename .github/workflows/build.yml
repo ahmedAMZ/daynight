@@ -43,6 +43,10 @@ jobs:
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "Version: $NAME ($CODE)"
+          if ! awk -v v="$NAME" '$1=="##" && $2==v {f=1} END {exit !f}' CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## $NAME' section"
+            exit 1
+          fi
 
       - name: Build release APK
         run: |
@@ -84,10 +88,9 @@ jobs:
           TAG="v$NAME"
           APK="DayNight-v$NAME.apk"
           awk -v v="$NAME" '$1=="##" && $2==v {f=1; next} $1=="##" {f=0} f' CHANGELOG.md > release_notes.txt
-          if [ ! -s release_notes.txt ]; then echo "DayNight v$NAME" > release_notes.txt; fi
           if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "Release $TAG already exists - bump version.properties to publish a new one."
+            echo "::warning::Release $TAG already exists - bump version.properties to publish a new one."
             echo "Release $TAG already exists. Bump version.properties for a new release." >> "$GITHUB_STEP_SUMMARY"
           else
-            gh release create "$TAG" "$APK" --title "DayNight v$NAME" --notes-file release_notes.txt --target "$GITHUB_SHA"
+            gh release create "$TAG" "$APK" --title "DayNight v$NAME" --notes-file release_notes.txt --target "$GITHUB_SHA" --latest
           fi

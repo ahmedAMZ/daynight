@@ -6,6 +6,61 @@ class Release(val version: String, val en: List<String>, val ar: List<String>)
 object Changelog {
     val releases: List<Release> = listOf(
         Release(
+            "1.20.0",
+            en = listOf("Library: long-press to select several wallpapers, then delete them (with Undo) or share them as images."),
+            ar = listOf("المكتبة: اضغط مطولاً لتحديد أكثر من خلفية، ثم احذفها (مع التراجع) أو شاركها كصور.")
+        ),
+        Release(
+            "1.19.0",
+            en = listOf("Library: long-press a saved wallpaper to delete it (with Undo), plus a tip that explains it."),
+            ar = listOf("المكتبة: اضغط مطولاً على خلفية محفوظة لحذفها (مع التراجع)، ونصيحة توضّح ذلك.")
+        ),
+        Release(
+            "1.18.0",
+            en = listOf("Favorites: smooth bright red heart, and saved wallpapers can be edited later."),
+            ar = listOf("المفضلة: قلب أحمر فاقع بحركة سلسة، ويمكن تعديل الخلفيات المحفوظة لاحقاً.")
+        ),
+        Release(
+            "1.17.0",
+            en = listOf("Generator: 3 new chemistry styles: Molecule, Benzene rings, and Atom and orbits."),
+            ar = listOf("المولّد: 3 أنماط كيمياء جديدة: جزيء كبير، حلقات بنزين، وذرة ومدارات.")
+        ),
+        Release(
+            "1.16.0",
+            en = listOf("Generator: better balanced compositions in the older styles, with closer colors and a calmer top area."),
+            ar = listOf("المولّد: توزيع أكثر توازناً في الأنماط القديمة، مع ألوان متقاربة ومساحة أهدأ أعلى الشاشة.")
+        ),
+        Release(
+            "1.15.0",
+            en = listOf("Generator: calmer designs, with fewer shapes and less fine detail in the styles."),
+            ar = listOf("المولّد: تصميمات أهدأ، بعدد أشكال أقل وتفاصيل دقيقة أقل في الأنماط.")
+        ),
+        Release(
+            "1.14.0",
+            en = listOf("Generator: removed the Star and cross style."),
+            ar = listOf("المولّد: حذف نمط نجمة وصليب.")
+        ),
+        Release(
+            "1.13.0",
+            en = listOf("Generator: 5 new Islamic styles: Mosque at sunset, Night and crescent, Mihrab, Star and cross, and Ramadan lanterns."),
+            ar = listOf("المولّد: 5 أنماط إسلامية جديدة: مسجد وقت الغروب، ليلة وهلال، محراب، نجمة وصليب، وفوانيس رمضان.")
+        ),
+        Release(
+            "1.12.0",
+            en = listOf("Generator: 3 new calm styles: Sand dunes, Leaves and Constellations."),
+            ar = listOf("المولّد: 3 أنماط هادئة جديدة: كثبان رملية، أوراق نباتية، وكوكبات النجوم.")
+        ),
+        Release(
+            "1.11.0",
+            en = listOf("Generator: new Liquid glass style, with random glass shapes in any color."),
+            ar = listOf("المولّد: ستايل جديد زجاج سائل بأشكال زجاجية عشوائية وبأي لون.")
+        ),
+        Release(
+            "1.10.0",
+            en = listOf("Check for updates from the About screen, then download and install the new version."),
+            ar = listOf("البحث عن التحديثات من شاشة عن التطبيق ثم تنزيل الإصدار الجديد وتثبيته.")
+        ),
+        Release(
             "1.9.0",
             en = listOf(
                 "The app is now called DayNight, with the new package name com.daynight.app (it installs as a separate app: use Backup in the old one and Restore here).",

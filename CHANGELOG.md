@@ -1,5 +1,49 @@
 # Changelog
 
+## 1.20.0
+- المكتبة: اضغط مطولاً لتحديد أكثر من خلفية، ثم احذفها (مع التراجع) أو شاركها كصور.
+- Library: long-press to select several wallpapers, then delete them (with Undo) or share them as images.
+
+## 1.19.0
+- المكتبة: اضغط مطولاً على خلفية محفوظة لحذفها (مع التراجع)، ونصيحة توضّح ذلك.
+- Library: long-press a saved wallpaper to delete it (with Undo), plus a tip that explains it.
+
+## 1.18.0
+- المفضلة: قلب أحمر فاقع بحركة سلسة، ويمكن تعديل الخلفيات المحفوظة لاحقاً.
+- Favorites: smooth bright red heart, and saved wallpapers can be edited later.
+
+## 1.17.0
+- المولّد: 3 أنماط كيمياء جديدة: جزيء كبير، حلقات بنزين، وذرة ومدارات.
+- Generator: 3 new chemistry styles: Molecule, Benzene rings, and Atom and orbits.
+
+## 1.16.0
+- المولّد: توزيع أكثر توازناً في الأنماط القديمة، مع ألوان متقاربة ومساحة أهدأ أعلى الشاشة.
+- Generator: better balanced compositions in the older styles, with closer colors and a calmer top area.
+
+## 1.15.0
+- المولّد: تصميمات أهدأ، بعدد أشكال أقل وتفاصيل دقيقة أقل في الأنماط.
+- Generator: calmer designs, with fewer shapes and less fine detail in the styles.
+
+## 1.14.0
+- المولّد: حذف نمط نجمة وصليب.
+- Generator: removed the Star and cross style.
+
+## 1.13.0
+- المولّد: 5 أنماط إسلامية جديدة: مسجد وقت الغروب، ليلة وهلال، محراب، نجمة وصليب، وفوانيس رمضان.
+- Generator: 5 new Islamic styles: Mosque at sunset, Night and crescent, Mihrab, Star and cross, and Ramadan lanterns.
+
+## 1.12.0
+- المولّد: 3 أنماط هادئة جديدة: كثبان رملية، أوراق نباتية، وكوكبات النجوم.
+- Generator: 3 new calm styles: Sand dunes, Leaves and Constellations.
+
+## 1.11.0
+- المولّد: ستايل جديد زجاج سائل بأشكال زجاجية عشوائية وبأي لون.
+- Generator: new Liquid glass style, with random glass shapes in any color.
+
+## 1.10.0
+- البحث عن التحديثات من شاشة عن التطبيق ثم تنزيل الإصدار الجديد وتثبيته.
+- Check for updates from the About screen, then download and install the new version.
+
 ## 1.9.0
 - The app is now called DayNight, with the new package name com.daynight.app (it installs as a separate app: use Backup in the old one and Restore here).
 - Saved pictures go to Pictures/DayNight and backup files are named DayNight_backup. Older backups can still be restored.

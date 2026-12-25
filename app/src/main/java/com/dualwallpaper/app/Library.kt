@@ -6,11 +6,22 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Environment
 import android.provider.MediaStore
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
 
 class LibraryItem(val id: String, val light: File, val dark: File)
+
+/** Everything needed to rebuild (and so edit) a saved pair. */
+class Recipe(
+    val hue: Float,
+    val sat: Float,
+    val style: String,
+    val seed: Long,
+    val count: Int,
+    val kinds: String
+)
 
 /** Wallpaper pairs (light + dark) saved inside the app. */
 object Library {
@@ -36,13 +47,45 @@ object Library {
             .sortedByDescending { it.id.toLongOrNull() ?: 0L }
     }
 
-    /** Saves a pair and returns its id, or null on failure. */
-    fun add(context: Context, light: Bitmap, dark: Bitmap): String? {
-        val id = System.currentTimeMillis().toString()
+    /** Pictures and recipes, for backups. */
+    fun backupFiles(context: Context): List<File> =
+        dir(context).listFiles()?.filter { it.isFile && (it.name.endsWith(".jpg") || it.name.endsWith(".json")) }
+            ?: emptyList()
+
+    fun recipe(context: Context, id: String): Recipe? = try {
+        val o = JSONObject(File(dir(context), "$id.json").readText())
+        Recipe(
+            o.getDouble("hue").toFloat(),
+            o.getDouble("sat").toFloat(),
+            o.getString("style"),
+            o.getString("seed").toLong(),
+            o.getInt("count"),
+            o.optString("kinds")
+        )
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Saves a pair (replacing [id] when editing) and returns its id, or null on failure. */
+    fun add(
+        context: Context,
+        light: Bitmap,
+        dark: Bitmap,
+        recipe: Recipe,
+        id: String = System.currentTimeMillis().toString()
+    ): String? {
         val d = dir(context)
         return try {
             writeJpeg(light, File(d, id + "_light.jpg"))
             writeJpeg(dark, File(d, id + "_dark.jpg"))
+            val o = JSONObject()
+            o.put("hue", recipe.hue.toDouble())
+            o.put("sat", recipe.sat.toDouble())
+            o.put("style", recipe.style)
+            o.put("seed", recipe.seed.toString())
+            o.put("count", recipe.count)
+            o.put("kinds", recipe.kinds)
+            File(d, "$id.json").writeText(o.toString())
             id
         } catch (e: Exception) {
             null
@@ -59,6 +102,7 @@ object Library {
         val d = dir(context)
         File(d, id + "_light.jpg").delete()
         File(d, id + "_dark.jpg").delete()
+        File(d, "$id.json").delete()
     }
 
     /** Makes the pair the active Light/Dark wallpapers and applies the one matching the device theme. */

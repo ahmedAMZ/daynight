@@ -16,8 +16,14 @@ private enum class Screen { MAIN, GENERATOR, LIBRARY, ABOUT }
 @Composable
 fun App() {
     var screen by remember { mutableStateOf(Screen.MAIN) }
+    // Set while a saved wallpaper is being edited in the generator.
+    var editId by remember { mutableStateOf<String?>(null) }
+    fun leaveGenerator() {
+        screen = if (editId != null) Screen.LIBRARY else Screen.MAIN
+        editId = null
+    }
     if (screen != Screen.MAIN) {
-        BackHandler { screen = Screen.MAIN }
+        BackHandler { if (screen == Screen.GENERATOR) leaveGenerator() else screen = Screen.MAIN }
     }
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -25,12 +31,21 @@ fun App() {
     ) {
         when (screen) {
             Screen.MAIN -> MainScreen(
-                onOpenGenerator = { screen = Screen.GENERATOR },
+                onOpenGenerator = {
+                    editId = null
+                    screen = Screen.GENERATOR
+                },
                 onOpenLibrary = { screen = Screen.LIBRARY },
                 onOpenAbout = { screen = Screen.ABOUT }
             )
-            Screen.GENERATOR -> GeneratorScreen(onBack = { screen = Screen.MAIN })
-            Screen.LIBRARY -> LibraryScreen(onBack = { screen = Screen.MAIN })
+            Screen.GENERATOR -> GeneratorScreen(editId = editId, onBack = { leaveGenerator() })
+            Screen.LIBRARY -> LibraryScreen(
+                onBack = { screen = Screen.MAIN },
+                onEdit = {
+                    editId = it
+                    screen = Screen.GENERATOR
+                }
+            )
             Screen.ABOUT -> AboutScreen(onBack = { screen = Screen.MAIN })
         }
     }
