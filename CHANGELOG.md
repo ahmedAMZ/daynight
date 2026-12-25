@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.26.0
+- المولّد: شريط عائم يشبه محرر الصور، ونوافذ الألوان والنمط والأشكال تنبثق من نفس الزر.
+- Generator: floating toolbar like a photo editor. The Colors, Style and Shapes windows grow out of the button you tap.
+
+## 1.25.0
+- نافذة الألوان: شبكة ألوان للاختيار السريع.
+- Color picker: a grid of colors for quick choosing.
+
+## 1.24.0
+- المولّد: الألوان المخصصة تُحفظ بجانب الألوان الجاهزة.
+- Generator: custom colors are saved next to the preset colors.
+
+## 1.23.0
+- المولّد: الألوان والأنماط والأشكال في شريط سفلي بقوائم منبثقة.
+- Generator: colors, styles and shapes moved to a bottom bar with pop-up menus.
+
 ## 1.22.0
 - المولّد: شريط جديد للتحكم في حجم الأشكال في Shapes وأنماط أخرى.
 - Generator: new shape size slider for Shapes and other styles.

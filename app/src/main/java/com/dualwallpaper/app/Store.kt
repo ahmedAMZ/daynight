@@ -36,6 +36,13 @@ object Store {
     /** Last used generator settings (kept so they are included in backups). style "" = random. */
     class GenSettings(val hue: Float, val sat: Float, val style: String, val count: Int, val shapes: String)
 
+    /** Colors the user picked, as "hue:sat;hue:sat", oldest first. */
+    fun customColors(context: Context): String = prefs(context).getString("gen_colors", "") ?: ""
+
+    fun setCustomColors(context: Context, colors: String) {
+        prefs(context).edit().putString("gen_colors", colors).apply()
+    }
+
     fun genSize(context: Context): Float = prefs(context).getFloat("gen_size", 1f)
 
     fun setGenSize(context: Context, size: Float) {

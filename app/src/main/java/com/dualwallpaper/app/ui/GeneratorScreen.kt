@@ -1,5 +1,28 @@
 package com.dualwallpaper.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -138,7 +161,7 @@ private fun savedKinds(context: android.content.Context, target: GenStyle): List
     return if (parsed.isEmpty()) Generator.defaultKinds(target) else parsed
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -177,7 +200,7 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
     val favorites = remember { mutableStateMapOf<String, String>() }
     var favBusy by remember { mutableStateOf(false) }
     val heartScale = remember { Animatable(1f) }
-    var tab by remember { mutableIntStateOf(0) }
+    var sheet by rememberSaveable { mutableIntStateOf(-1) }
 
     // History of generated wallpapers, for the previous / next arrows.
     val history = remember {
@@ -185,6 +208,19 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
     }
     var idx by remember { mutableIntStateOf(0) }
     var showColorDialog by remember { mutableStateOf(false) }
+    var customColors by remember {
+        mutableStateOf(Store.customColors(context).split(";").mapNotNull { entry ->
+            val p = entry.split(":")
+            val h = p.getOrNull(0)?.toFloatOrNull()
+            val s = p.getOrNull(1)?.toFloatOrNull()
+            if (h != null && s != null) h to s else null
+        })
+    }
+    fun sameColor(h: Float, s: Float) = abs(h - hue) < 1f && abs(s - sat) < 0.01f
+    fun saveColors(list: List<Pair<Float, Float>>) {
+        customColors = list
+        Store.setCustomColors(context, list.joinToString(";") { "${it.first}:${it.second}" })
+    }
 
     val swatches = remember {
         val sysColor = ContextCompat.getColor(context, android.R.color.system_accent1_600)
@@ -264,7 +300,7 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
         applyParams(p)
     }
 
-    val previewHeight: Dp = (LocalConfiguration.current.screenHeightDp * 0.27f).dp
+    val previewHeight: Dp = (LocalConfiguration.current.screenHeightDp * 0.38f).dp
     val ratio = screenW.toFloat() / screenH
 
     if (showColorDialog) {
@@ -274,12 +310,15 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
             onApply = { h, s ->
                 hue = h
                 sat = s
+                val others = customColors.filterNot { abs(it.first - h) < 1f && abs(it.second - s) < 0.01f }
+                saveColors((others + (h to s)).takeLast(20))
                 showColorDialog = false
             },
             onDismiss = { showColorDialog = false }
         )
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -344,192 +383,7 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
             }
         }
 
-        // Two menus: Colors | Shapes.
-        TabRow(selectedTabIndex = tab) {
-            Tab(
-                selected = tab == 0,
-                onClick = { tab = 0 },
-                text = { Text(stringResource(R.string.tab_colors)) }
-            )
-            Tab(
-                selected = tab == 1,
-                onClick = { tab = 1 },
-                text = { Text(stringResource(R.string.tab_shapes)) }
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            if (tab == 0) {
-                Text(stringResource(R.string.gen_color), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(swatches) { sw ->
-                        val selected = abs(sw.hue - hue) < 1f
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(sw.color)
-                                .then(
-                                    if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                    else Modifier
-                                )
-                                .clickable {
-                                    hue = sw.hue
-                                    sat = sw.sat
-                                }
-                        )
-                    }
-                    item {
-                        val isCustom = swatches.none { abs(it.hue - hue) < 1f }
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .then(
-                                    if (isCustom) Modifier.background(seedColor)
-                                    else Modifier.background(
-                                        Brush.sweepGradient(
-                                            (0..6).map { hslColor(it * 60f, 1f, 0.5f) }
-                                        )
-                                    )
-                                )
-                                .then(
-                                    if (isCustom) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                    else Modifier
-                                )
-                                .clickable { showColorDialog = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "+",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.gen_hue), style = MaterialTheme.typography.labelLarge)
-                Slider(
-                    value = hue,
-                    onValueChange = { hue = it },
-                    valueRange = 0f..360f,
-                    colors = SliderDefaults.colors(thumbColor = seedColor, activeTrackColor = seedColor)
-                )
-                Text(stringResource(R.string.gen_saturation), style = MaterialTheme.typography.labelLarge)
-                Slider(
-                    value = sat,
-                    onValueChange = { sat = it },
-                    valueRange = 0.3f..1f,
-                    colors = SliderDefaults.colors(thumbColor = seedColor, activeTrackColor = seedColor)
-                )
-            } else {
-                Text(stringResource(R.string.gen_style), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                val styles: List<GenStyle?> = listOf<GenStyle?>(null) + GenStyle.values().toList()
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    styles.forEach { option ->
-                        FilterChip(
-                            selected = style == option,
-                            onClick = {
-                                style = option
-                                val target = option ?: Generator.resolveStyle(null, seed)
-                                count = savedCount(context, target)
-                                kinds = savedKinds(context, target)
-                            },
-                            label = { Text(stringResource(styleLabel(option))) }
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(stringResource(R.string.gen_count), style = MaterialTheme.typography.labelLarge)
-                    Text(
-                        text = shownCount.toString(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Slider(
-                    value = shownCount.toFloat(),
-                    onValueChange = {
-                        val v = it.roundToInt()
-                        count = v
-                        Store.saveStyleCount(context, resolvedStyle.name, v)
-                    },
-                    valueRange = countSpec.min.toFloat()..countSpec.max.toFloat()
-                )
-
-                if (Generator.usesSize(resolvedStyle)) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(stringResource(R.string.gen_size), style = MaterialTheme.typography.labelLarge)
-                        Text("${(shapeSize * 100).roundToInt()}%", fontWeight = FontWeight.Bold)
-                    }
-                    Slider(
-                        value = shapeSize,
-                        onValueChange = { shapeSize = it },
-                        valueRange = 0.5f..1.5f
-                    )
-                }
-
-                if (Generator.usesShapes(resolvedStyle)) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(stringResource(R.string.gen_shape_types), style = MaterialTheme.typography.labelLarge)
-                        TextButton(onClick = {
-                            kinds = Generator.defaultKinds(resolvedStyle)
-                            Store.saveStyleShapes(context, resolvedStyle.name, null)
-                        }) {
-                            Text(stringResource(R.string.gen_shapes_default))
-                        }
-                    }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ShapeKind.values().forEach { kind ->
-                            ShapeTile(
-                                kind = kind,
-                                selected = kind in kinds,
-                                onClick = {
-                                    val next = if (kind in kinds) kinds - kind
-                                    else (kinds + kind).sortedBy { it.ordinal }
-                                    if (next.isNotEmpty()) {
-                                        kinds = next
-                                        Store.saveStyleShapes(context, resolvedStyle.name, next.joinToString(",") { it.name })
-                                    }
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        Spacer(Modifier.weight(1f))
 
         // Actions pinned at the bottom.
         Column(
@@ -724,6 +578,301 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                 }
             }
         }
+        // room for the floating bar
+        Spacer(Modifier.height(88.dp))
+    }
+
+    // Floating panel that grows out of the tapped button of the floating bar.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var lastSheet by remember { mutableIntStateOf(0) }
+    if (sheet >= 0) lastSheet = sheet
+    val pivot = ((lastSheet + 0.5f) / 3f).let { if (rtl) 1f - it else it }
+    val tabs = listOf(
+        Triple(R.drawable.ic_tab_color, R.string.tab_colors, R.string.tab_colors),
+        Triple(R.drawable.ic_tab_style, R.string.gen_style, R.string.gen_style),
+        Triple(R.drawable.ic_tab_shapes, R.string.tab_shapes, R.string.tab_shapes)
+    )
+    AnimatedVisibility(
+        visible = sheet >= 0,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, bottom = 88.dp),
+        enter = fadeIn() + scaleIn(initialScale = 0.4f, transformOrigin = TransformOrigin(pivot, 1f)),
+        exit = fadeOut() + scaleOut(targetScale = 0.4f, transformOrigin = TransformOrigin(pivot, 1f))
+    ) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
+            shadowElevation = 14.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.40f).dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 8.dp, top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(tabs[lastSheet].second),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    IconButton(onClick = { sheet = -1 }) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.back))
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                ) {
+                    Crossfade(targetState = lastSheet, label = "page") { page ->
+                        Column {
+                            when (page) {
+                    0 -> {
+                Text(stringResource(R.string.gen_color), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(swatches) { sw ->
+                        val selected = abs(sw.hue - hue) < 1f && customColors.none { sameColor(it.first, it.second) }
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(sw.color)
+                                .then(
+                                    if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                    else Modifier
+                                )
+                                .clickable {
+                                    hue = sw.hue
+                                    sat = sw.sat
+                                }
+                        )
+                    }
+                    items(customColors) { (h, s) ->
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(hslColor(h, s, 0.5f))
+                                .then(
+                                    if (sameColor(h, s)) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                    else Modifier
+                                )
+                                .combinedClickable(
+                                    onClick = {
+                                        hue = h
+                                        sat = s
+                                    },
+                                    onLongClick = { saveColors(customColors - (h to s)) }
+                                )
+                        )
+                    }
+                    item {
+                                                Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(Brush.sweepGradient((0..6).map { hslColor(it * 60f, 1f, 0.5f) }))
+                                .clickable { showColorDialog = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "+",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+
+                if (customColors.isNotEmpty()) {
+                    Text(stringResource(R.string.gen_color_hint), style = MaterialTheme.typography.bodySmall)
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.gen_hue), style = MaterialTheme.typography.labelLarge)
+                Slider(
+                    value = hue,
+                    onValueChange = { hue = it },
+                    valueRange = 0f..360f,
+                    colors = SliderDefaults.colors(thumbColor = seedColor, activeTrackColor = seedColor)
+                )
+                Text(stringResource(R.string.gen_saturation), style = MaterialTheme.typography.labelLarge)
+                Slider(
+                    value = sat,
+                    onValueChange = { sat = it },
+                    valueRange = 0.3f..1f,
+                    colors = SliderDefaults.colors(thumbColor = seedColor, activeTrackColor = seedColor)
+                )
+                    }
+                    1 -> {
+                Text(stringResource(R.string.gen_style), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                val styles: List<GenStyle?> = listOf<GenStyle?>(null) + GenStyle.values().toList()
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    styles.forEach { option ->
+                        FilterChip(
+                            selected = style == option,
+                            onClick = {
+                                style = option
+                                val target = option ?: Generator.resolveStyle(null, seed)
+                                count = savedCount(context, target)
+                                kinds = savedKinds(context, target)
+                            },
+                            label = { Text(stringResource(styleLabel(option))) }
+                        )
+                    }
+                }
+
+                    }
+                    else -> {
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(stringResource(R.string.gen_count), style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = shownCount.toString(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Slider(
+                    value = shownCount.toFloat(),
+                    onValueChange = {
+                        val v = it.roundToInt()
+                        count = v
+                        Store.saveStyleCount(context, resolvedStyle.name, v)
+                    },
+                    valueRange = countSpec.min.toFloat()..countSpec.max.toFloat()
+                )
+
+                if (Generator.usesSize(resolvedStyle)) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(stringResource(R.string.gen_size), style = MaterialTheme.typography.labelLarge)
+                        Text("${(shapeSize * 100).roundToInt()}%", fontWeight = FontWeight.Bold)
+                    }
+                    Slider(
+                        value = shapeSize,
+                        onValueChange = { shapeSize = it },
+                        valueRange = 0.5f..1.5f
+                    )
+                }
+
+                if (Generator.usesShapes(resolvedStyle)) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(stringResource(R.string.gen_shape_types), style = MaterialTheme.typography.labelLarge)
+                        TextButton(onClick = {
+                            kinds = Generator.defaultKinds(resolvedStyle)
+                            Store.saveStyleShapes(context, resolvedStyle.name, null)
+                        }) {
+                            Text(stringResource(R.string.gen_shapes_default))
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ShapeKind.values().forEach { kind ->
+                            ShapeTile(
+                                kind = kind,
+                                selected = kind in kinds,
+                                onClick = {
+                                    val next = if (kind in kinds) kinds - kind
+                                    else (kinds + kind).sortedBy { it.ordinal }
+                                    if (next.isNotEmpty()) {
+                                        kinds = next
+                                        Store.saveStyleShapes(context, resolvedStyle.name, next.joinToString(",") { it.name })
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+                    }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Floating navigation bar, like a photo editor toolbar.
+    Surface(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .fillMaxWidth()
+            .height(64.dp),
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 6.dp,
+        shadowElevation = 12.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEachIndexed { i, (icon, label, _) ->
+                val selected = sheet == i
+                val bg by animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                    label = "tab"
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(bg)
+                        .clickable { sheet = if (selected) -1 else i },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        painterResource(icon),
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = stringResource(label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
     }
 }
 
@@ -832,14 +981,42 @@ private fun ColorPickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.color_custom)) },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .height(40.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(preview)
                 )
+                Spacer(Modifier.height(12.dp))
+                // Flexible grid: 9 hues across, 5 saturation levels down; cells stretch to the dialog width.
+                val hues = listOf(0f, 25f, 45f, 90f, 140f, 180f, 215f, 265f, 320f)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(1f, 0.82f, 0.65f, 0.48f, 0.32f).forEach { rowSat ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            hues.forEach { cellHue ->
+                                val picked = abs(cellHue - h) < 1f && abs(rowSat - s) < 0.01f
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .aspectRatio(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(hslColor(cellHue, rowSat, 0.5f))
+                                        .then(
+                                            if (picked) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(8.dp))
+                                            else Modifier
+                                        )
+                                        .clickable {
+                                            h = cellHue
+                                            s = rowSat
+                                            hex = hexOf(cellHue, rowSat)
+                                        }
+                                )
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.gen_hue), style = MaterialTheme.typography.labelLarge)
                 Box(contentAlignment = Alignment.Center) {
