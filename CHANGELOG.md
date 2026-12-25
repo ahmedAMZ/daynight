@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.25.0
+- نافذة الألوان: شبكة ألوان للاختيار السريع.
+- Color picker: a grid of colors for quick choosing.
+
+## 1.24.0
+- المولّد: الألوان المخصصة تُحفظ بجانب الألوان الجاهزة.
+- Generator: custom colors are saved next to the preset colors.
+
+## 1.23.0
+- المولّد: الألوان والأنماط والأشكال في شريط سفلي بقوائم منبثقة.
+- Generator: colors, styles and shapes moved to a bottom bar with pop-up menus.
+
+## 1.22.0
+- المولّد: شريط جديد للتحكم في حجم الأشكال في Shapes وأنماط أخرى.
+- Generator: new shape size slider for Shapes and other styles.
+
+## 1.21.0
+- المولّد: حذف أنماط حلقات البنزين والزخارف الإسلامية والزجاج السائل.
+- Generator: removed Benzene rings, Islamic ornament and Liquid glass.
+
 ## 1.20.0
 - المكتبة: اضغط مطولاً لتحديد أكثر من خلفية، ثم احذفها (مع التراجع) أو شاركها كصور.
 - Library: long-press to select several wallpapers, then delete them (with Undo) or share them as images.

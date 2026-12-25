@@ -6,6 +6,31 @@ class Release(val version: String, val en: List<String>, val ar: List<String>)
 object Changelog {
     val releases: List<Release> = listOf(
         Release(
+            "1.25.0",
+            en = listOf("Color picker: a grid of colors for quick choosing."),
+            ar = listOf("نافذة الألوان: شبكة ألوان للاختيار السريع.")
+        ),
+        Release(
+            "1.24.0",
+            en = listOf("Generator: custom colors are saved next to the preset colors."),
+            ar = listOf("المولّد: الألوان المخصصة تُحفظ بجانب الألوان الجاهزة.")
+        ),
+        Release(
+            "1.23.0",
+            en = listOf("Generator: colors, styles and shapes moved to a bottom bar with pop-up menus."),
+            ar = listOf("المولّد: الألوان والأنماط والأشكال في شريط سفلي بقوائم منبثقة.")
+        ),
+        Release(
+            "1.22.0",
+            en = listOf("Generator: new shape size slider for Shapes and other styles."),
+            ar = listOf("المولّد: شريط جديد للتحكم في حجم الأشكال في Shapes وأنماط أخرى.")
+        ),
+        Release(
+            "1.21.0",
+            en = listOf("Generator: removed Benzene rings, Islamic ornament and Liquid glass."),
+            ar = listOf("المولّد: حذف أنماط حلقات البنزين والزخارف الإسلامية والزجاج السائل.")
+        ),
+        Release(
             "1.20.0",
             en = listOf("Library: long-press to select several wallpapers, then delete them (with Undo) or share them as images."),
             ar = listOf("المكتبة: اضغط مطولاً لتحديد أكثر من خلفية، ثم احذفها (مع التراجع) أو شاركها كصور.")

@@ -20,7 +20,8 @@ class Recipe(
     val style: String,
     val seed: Long,
     val count: Int,
-    val kinds: String
+    val kinds: String,
+    val size: Float = 1f
 )
 
 /** Wallpaper pairs (light + dark) saved inside the app. */
@@ -60,7 +61,8 @@ object Library {
             o.getString("style"),
             o.getString("seed").toLong(),
             o.getInt("count"),
-            o.optString("kinds")
+            o.optString("kinds"),
+            o.optDouble("size", 1.0).toFloat()
         )
     } catch (e: Exception) {
         null
@@ -85,6 +87,7 @@ object Library {
             o.put("seed", recipe.seed.toString())
             o.put("count", recipe.count)
             o.put("kinds", recipe.kinds)
+            o.put("size", recipe.size.toDouble())
             File(d, "$id.json").writeText(o.toString())
             id
         } catch (e: Exception) {

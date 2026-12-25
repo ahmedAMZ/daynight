@@ -1,5 +1,15 @@
 package com.dualwallpaper.app.ui
 
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -112,7 +122,8 @@ private class Params(
     val style: GenStyle?,
     val seed: Long,
     val count: Int,
-    val kinds: List<ShapeKind>
+    val kinds: List<ShapeKind>,
+    val size: Float
 )
 
 private val presetHues = listOf(355f, 25f, 48f, 130f, 175f, 205f, 255f, 285f, 325f)
@@ -137,7 +148,7 @@ private fun savedKinds(context: android.content.Context, target: GenStyle): List
     return if (parsed.isEmpty()) Generator.defaultKinds(target) else parsed
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -165,6 +176,7 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
     var hue by remember { mutableFloatStateOf(edit?.hue ?: saved.hue) }
     var sat by remember { mutableFloatStateOf(edit?.sat ?: saved.sat) }
     var count by remember { mutableIntStateOf(initialCount) }
+    var shapeSize by remember { mutableFloatStateOf(edit?.size ?: Store.genSize(context)) }
     var style by remember { mutableStateOf(initialStyle) }
     var seed by remember { mutableLongStateOf(initialSeed) }
     var kinds by remember { mutableStateOf(initialKinds) }
@@ -175,14 +187,27 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
     val favorites = remember { mutableStateMapOf<String, String>() }
     var favBusy by remember { mutableStateOf(false) }
     val heartScale = remember { Animatable(1f) }
-    var tab by remember { mutableIntStateOf(0) }
+    var sheet by rememberSaveable { mutableIntStateOf(-1) }
 
     // History of generated wallpapers, for the previous / next arrows.
     val history = remember {
-        mutableStateListOf(Params(hue, sat, initialStyle, initialSeed, initialCount, initialKinds))
+        mutableStateListOf(Params(hue, sat, initialStyle, initialSeed, initialCount, initialKinds, shapeSize))
     }
     var idx by remember { mutableIntStateOf(0) }
     var showColorDialog by remember { mutableStateOf(false) }
+    var customColors by remember {
+        mutableStateOf(Store.customColors(context).split(";").mapNotNull { entry ->
+            val p = entry.split(":")
+            val h = p.getOrNull(0)?.toFloatOrNull()
+            val s = p.getOrNull(1)?.toFloatOrNull()
+            if (h != null && s != null) h to s else null
+        })
+    }
+    fun sameColor(h: Float, s: Float) = abs(h - hue) < 1f && abs(s - sat) < 0.01f
+    fun saveColors(list: List<Pair<Float, Float>>) {
+        customColors = list
+        Store.setCustomColors(context, list.joinToString(";") { "${it.first}:${it.second}" })
+    }
 
     val swatches = remember {
         val sysColor = ContextCompat.getColor(context, android.R.color.system_accent1_600)
@@ -198,20 +223,21 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
     }
 
     // Regenerate the preview whenever an input changes (slider moves are debounced).
-    LaunchedEffect(hue, sat, style, seed, count, kinds) {
-        val snap = Params(hue, sat, style, seed, count, kinds)
+    LaunchedEffect(hue, sat, style, seed, count, kinds, shapeSize) {
+        val snap = Params(hue, sat, style, seed, count, kinds, shapeSize)
         val at = idx
         delay(120)
         val pair = withContext(Dispatchers.Default) {
             Pair(
-                Generator.generate(previewW, previewH, snap.hue, snap.sat, snap.style, snap.seed, false, snap.count, snap.kinds),
-                Generator.generate(previewW, previewH, snap.hue, snap.sat, snap.style, snap.seed, true, snap.count, snap.kinds)
+                Generator.generate(previewW, previewH, snap.hue, snap.sat, snap.style, snap.seed, false, snap.count, snap.kinds, snap.size),
+                Generator.generate(previewW, previewH, snap.hue, snap.sat, snap.style, snap.seed, true, snap.count, snap.kinds, snap.size)
             )
         }
         light = pair.first
         dark = pair.second
         if (at in history.indices) history[at] = snap
         Store.saveGen(context, snap.hue, snap.sat, snap.style?.name ?: "", snap.count, snap.kinds.joinToString(",") { it.name })
+        Store.setGenSize(context, snap.size)
     }
 
     val seedColor = hslColor(hue, sat, 0.5f)
@@ -234,6 +260,7 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
         style = p.style
         seed = p.seed
         count = p.count
+        shapeSize = p.size
         kinds = p.kinds
     }
 
@@ -253,14 +280,14 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                 newKinds = savedKinds(context, after)
             }
         }
-        val p = Params(hue, sat, style, newSeed, newCount, newKinds)
+        val p = Params(hue, sat, style, newSeed, newCount, newKinds, shapeSize)
         history.add(p)
         while (history.size > 60) history.removeAt(0)
         idx = history.size - 1
         applyParams(p)
     }
 
-    val previewHeight: Dp = (LocalConfiguration.current.screenHeightDp * 0.27f).dp
+    val previewHeight: Dp = (LocalConfiguration.current.screenHeightDp * 0.38f).dp
     val ratio = screenW.toFloat() / screenH
 
     if (showColorDialog) {
@@ -270,6 +297,8 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
             onApply = { h, s ->
                 hue = h
                 sat = s
+                val others = customColors.filterNot { abs(it.first - h) < 1f && abs(it.second - s) < 0.01f }
+                saveColors((others + (h to s)).takeLast(20))
                 showColorDialog = false
             },
             onDismiss = { showColorDialog = false }
@@ -340,176 +369,7 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
             }
         }
 
-        // Two menus: Colors | Shapes.
-        TabRow(selectedTabIndex = tab) {
-            Tab(
-                selected = tab == 0,
-                onClick = { tab = 0 },
-                text = { Text(stringResource(R.string.tab_colors)) }
-            )
-            Tab(
-                selected = tab == 1,
-                onClick = { tab = 1 },
-                text = { Text(stringResource(R.string.tab_shapes)) }
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            if (tab == 0) {
-                Text(stringResource(R.string.gen_color), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(swatches) { sw ->
-                        val selected = abs(sw.hue - hue) < 1f
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(sw.color)
-                                .then(
-                                    if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                    else Modifier
-                                )
-                                .clickable {
-                                    hue = sw.hue
-                                    sat = sw.sat
-                                }
-                        )
-                    }
-                    item {
-                        val isCustom = swatches.none { abs(it.hue - hue) < 1f }
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .then(
-                                    if (isCustom) Modifier.background(seedColor)
-                                    else Modifier.background(
-                                        Brush.sweepGradient(
-                                            (0..6).map { hslColor(it * 60f, 1f, 0.5f) }
-                                        )
-                                    )
-                                )
-                                .then(
-                                    if (isCustom) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                    else Modifier
-                                )
-                                .clickable { showColorDialog = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "+",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.gen_hue), style = MaterialTheme.typography.labelLarge)
-                Slider(
-                    value = hue,
-                    onValueChange = { hue = it },
-                    valueRange = 0f..360f,
-                    colors = SliderDefaults.colors(thumbColor = seedColor, activeTrackColor = seedColor)
-                )
-                Text(stringResource(R.string.gen_saturation), style = MaterialTheme.typography.labelLarge)
-                Slider(
-                    value = sat,
-                    onValueChange = { sat = it },
-                    valueRange = 0.3f..1f,
-                    colors = SliderDefaults.colors(thumbColor = seedColor, activeTrackColor = seedColor)
-                )
-            } else {
-                Text(stringResource(R.string.gen_style), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                val styles: List<GenStyle?> = listOf<GenStyle?>(null) + GenStyle.values().toList()
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    styles.forEach { option ->
-                        FilterChip(
-                            selected = style == option,
-                            onClick = {
-                                style = option
-                                val target = option ?: Generator.resolveStyle(null, seed)
-                                count = savedCount(context, target)
-                                kinds = savedKinds(context, target)
-                            },
-                            label = { Text(stringResource(styleLabel(option))) }
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(stringResource(R.string.gen_count), style = MaterialTheme.typography.labelLarge)
-                    Text(
-                        text = shownCount.toString(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Slider(
-                    value = shownCount.toFloat(),
-                    onValueChange = {
-                        val v = it.roundToInt()
-                        count = v
-                        Store.saveStyleCount(context, resolvedStyle.name, v)
-                    },
-                    valueRange = countSpec.min.toFloat()..countSpec.max.toFloat()
-                )
-
-                if (Generator.usesShapes(resolvedStyle)) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(stringResource(R.string.gen_shape_types), style = MaterialTheme.typography.labelLarge)
-                        TextButton(onClick = {
-                            kinds = Generator.defaultKinds(resolvedStyle)
-                            Store.saveStyleShapes(context, resolvedStyle.name, null)
-                        }) {
-                            Text(stringResource(R.string.gen_shapes_default))
-                        }
-                    }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ShapeKind.values().forEach { kind ->
-                            ShapeTile(
-                                kind = kind,
-                                selected = kind in kinds,
-                                onClick = {
-                                    val next = if (kind in kinds) kinds - kind
-                                    else (kinds + kind).sortedBy { it.ordinal }
-                                    if (next.isNotEmpty()) {
-                                        kinds = next
-                                        Store.saveStyleShapes(context, resolvedStyle.name, next.joinToString(",") { it.name })
-                                    }
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        Spacer(Modifier.weight(1f))
 
         // Actions pinned at the bottom.
         Column(
@@ -524,15 +384,15 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         val key = currentKey
-                        val recipe = Recipe(hue, sat, resolvedStyle.name, seed, shownCount, kinds.joinToString(",") { it.name })
+                        val recipe = Recipe(hue, sat, resolvedStyle.name, seed, shownCount, kinds.joinToString(",") { it.name }, shapeSize)
                         val st = style
                         val kd = kinds
                         scope.launch {
                             busy = true
                             val ok = withContext(Dispatchers.IO) {
                                 try {
-                                    val l = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, false, recipe.count, kd)
-                                    val d = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, true, recipe.count, kd)
+                                    val l = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, false, recipe.count, kd, recipe.size)
+                                    val d = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, true, recipe.count, kd, recipe.size)
                                     val done = Library.add(context, l, d, recipe, editId) != null
                                     l.recycle()
                                     d.recycle()
@@ -647,7 +507,7 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                     onClick = heart@{
                         if (favBusy) return@heart
                         val key = currentKey
-                        val recipe = Recipe(hue, sat, resolvedStyle.name, seed, shownCount, kinds.joinToString(",") { it.name })
+                        val recipe = Recipe(hue, sat, resolvedStyle.name, seed, shownCount, kinds.joinToString(",") { it.name }, shapeSize)
                         val st = style
                         val kd = kinds
                         val existing = favorites[key]
@@ -668,8 +528,8 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                             scope.launch {
                                 val id = withContext(Dispatchers.IO) {
                                     try {
-                                        val l = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, false, recipe.count, kd)
-                                        val d = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, true, recipe.count, kd)
+                                        val l = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, false, recipe.count, kd, recipe.size)
+                                        val d = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, true, recipe.count, kd, recipe.size)
                                         val newId = Library.add(context, l, d, recipe)
                                         l.recycle()
                                         d.recycle()
@@ -704,12 +564,222 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                 }
             }
         }
+        NavigationBar(windowInsets = WindowInsets(0, 0, 0, 0)) {
+            listOf(
+                R.drawable.ic_tab_color to R.string.tab_colors,
+                R.drawable.ic_tab_style to R.string.gen_style,
+                R.drawable.ic_tab_shapes to R.string.tab_shapes
+            ).forEachIndexed { i, (icon, label) ->
+                NavigationBarItem(
+                    selected = sheet == i,
+                    onClick = { sheet = i },
+                    icon = { Icon(painterResource(icon), contentDescription = null) },
+                    label = { Text(stringResource(label)) }
+                )
+            }
+        }
+    }
+
+    // Pop-up menus of the bottom bar. No scrim, so the previews stay visible while editing.
+    if (sheet >= 0) {
+        ModalBottomSheet(
+            onDismissRequest = { sheet = -1 },
+            scrimColor = Color.Transparent
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.42f).dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                when (sheet) {
+                    0 -> {
+                Text(stringResource(R.string.gen_color), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(swatches) { sw ->
+                        val selected = abs(sw.hue - hue) < 1f && customColors.none { sameColor(it.first, it.second) }
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(sw.color)
+                                .then(
+                                    if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                    else Modifier
+                                )
+                                .clickable {
+                                    hue = sw.hue
+                                    sat = sw.sat
+                                }
+                        )
+                    }
+                    items(customColors) { (h, s) ->
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(hslColor(h, s, 0.5f))
+                                .then(
+                                    if (sameColor(h, s)) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                    else Modifier
+                                )
+                                .combinedClickable(
+                                    onClick = {
+                                        hue = h
+                                        sat = s
+                                    },
+                                    onLongClick = { saveColors(customColors - (h to s)) }
+                                )
+                        )
+                    }
+                    item {
+                                                Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(Brush.sweepGradient((0..6).map { hslColor(it * 60f, 1f, 0.5f) }))
+                                .clickable { showColorDialog = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "+",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+
+                if (customColors.isNotEmpty()) {
+                    Text(stringResource(R.string.gen_color_hint), style = MaterialTheme.typography.bodySmall)
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.gen_hue), style = MaterialTheme.typography.labelLarge)
+                Slider(
+                    value = hue,
+                    onValueChange = { hue = it },
+                    valueRange = 0f..360f,
+                    colors = SliderDefaults.colors(thumbColor = seedColor, activeTrackColor = seedColor)
+                )
+                Text(stringResource(R.string.gen_saturation), style = MaterialTheme.typography.labelLarge)
+                Slider(
+                    value = sat,
+                    onValueChange = { sat = it },
+                    valueRange = 0.3f..1f,
+                    colors = SliderDefaults.colors(thumbColor = seedColor, activeTrackColor = seedColor)
+                )
+                    }
+                    1 -> {
+                Text(stringResource(R.string.gen_style), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                val styles: List<GenStyle?> = listOf<GenStyle?>(null) + GenStyle.values().toList()
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    styles.forEach { option ->
+                        FilterChip(
+                            selected = style == option,
+                            onClick = {
+                                style = option
+                                val target = option ?: Generator.resolveStyle(null, seed)
+                                count = savedCount(context, target)
+                                kinds = savedKinds(context, target)
+                            },
+                            label = { Text(stringResource(styleLabel(option))) }
+                        )
+                    }
+                }
+
+                    }
+                    else -> {
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(stringResource(R.string.gen_count), style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = shownCount.toString(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Slider(
+                    value = shownCount.toFloat(),
+                    onValueChange = {
+                        val v = it.roundToInt()
+                        count = v
+                        Store.saveStyleCount(context, resolvedStyle.name, v)
+                    },
+                    valueRange = countSpec.min.toFloat()..countSpec.max.toFloat()
+                )
+
+                if (Generator.usesSize(resolvedStyle)) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(stringResource(R.string.gen_size), style = MaterialTheme.typography.labelLarge)
+                        Text("${(shapeSize * 100).roundToInt()}%", fontWeight = FontWeight.Bold)
+                    }
+                    Slider(
+                        value = shapeSize,
+                        onValueChange = { shapeSize = it },
+                        valueRange = 0.5f..1.5f
+                    )
+                }
+
+                if (Generator.usesShapes(resolvedStyle)) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(stringResource(R.string.gen_shape_types), style = MaterialTheme.typography.labelLarge)
+                        TextButton(onClick = {
+                            kinds = Generator.defaultKinds(resolvedStyle)
+                            Store.saveStyleShapes(context, resolvedStyle.name, null)
+                        }) {
+                            Text(stringResource(R.string.gen_shapes_default))
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ShapeKind.values().forEach { kind ->
+                            ShapeTile(
+                                kind = kind,
+                                selected = kind in kinds,
+                                onClick = {
+                                    val next = if (kind in kinds) kinds - kind
+                                    else (kinds + kind).sortedBy { it.ordinal }
+                                    if (next.isNotEmpty()) {
+                                        kinds = next
+                                        Store.saveStyleShapes(context, resolvedStyle.name, next.joinToString(",") { it.name })
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+                    }
+                }
+            }
+        }
     }
 }
 
 private fun styleLabel(style: GenStyle?): Int = when (style) {
     GenStyle.MOLECULE -> R.string.style_chem_molecule
-    GenStyle.BENZENE -> R.string.style_chem_benzene
     GenStyle.ATOM -> R.string.style_chem_atom
     GenStyle.MOSQUE -> R.string.style_mosque
     GenStyle.NIGHT_MOSQUE -> R.string.style_night_mosque
@@ -729,9 +799,7 @@ private fun styleLabel(style: GenStyle?): Int = when (style) {
     GenStyle.EDGE -> R.string.style_edge
     GenStyle.GLASS -> R.string.style_glass
     GenStyle.FLOW -> R.string.style_flow
-    GenStyle.ORNAMENT -> R.string.style_ornament
     GenStyle.RIPPLES -> R.string.style_ripples
-    GenStyle.LIQUID -> R.string.style_liquid
 }
 
 /** Tile that shows one Material-style shape and toggles it on / off. */
@@ -815,14 +883,42 @@ private fun ColorPickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.color_custom)) },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .height(40.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(preview)
                 )
+                Spacer(Modifier.height(12.dp))
+                // Flexible grid: 9 hues across, 5 saturation levels down; cells stretch to the dialog width.
+                val hues = listOf(0f, 25f, 45f, 90f, 140f, 180f, 215f, 265f, 320f)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(1f, 0.82f, 0.65f, 0.48f, 0.32f).forEach { rowSat ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            hues.forEach { cellHue ->
+                                val picked = abs(cellHue - h) < 1f && abs(rowSat - s) < 0.01f
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .aspectRatio(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(hslColor(cellHue, rowSat, 0.5f))
+                                        .then(
+                                            if (picked) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(8.dp))
+                                            else Modifier
+                                        )
+                                        .clickable {
+                                            h = cellHue
+                                            s = rowSat
+                                            hex = hexOf(cellHue, rowSat)
+                                        }
+                                )
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.gen_hue), style = MaterialTheme.typography.labelLarge)
                 Box(contentAlignment = Alignment.Center) {

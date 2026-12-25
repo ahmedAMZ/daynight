@@ -117,7 +117,6 @@
     <string name="color_hex">Hex code</string>
     <string name="color_apply">Apply</string>
     <string name="color_cancel">Cancel</string>
-    <string name="style_ornament">Islamic ornament</string>
     <string name="style_ripples">Ripples</string>
     <string name="update_check">Check for updates</string>
     <string name="update_checking">Checking…</string>
@@ -129,7 +128,6 @@
     <string name="update_check_failed">Could not check. Check your connection and try again.</string>
     <string name="update_download_failed">Download failed. Try again.</string>
     <string name="update_no_source">This build has no update source.</string>
-    <string name="style_liquid">Liquid glass</string>
     <string name="style_dunes">Sand dunes</string>
     <string name="style_leaves">Leaves</string>
     <string name="style_stars">Constellations</string>
@@ -138,7 +136,6 @@
     <string name="style_mihrab">Mihrab</string>
     <string name="style_lanterns">Ramadan lanterns</string>
     <string name="style_chem_molecule">Molecule</string>
-    <string name="style_chem_benzene">Benzene rings</string>
     <string name="style_chem_atom">Atom and orbits</string>
     <string name="lib_edit">Edit</string>
     <string name="lib_save_changes">Save changes</string>
@@ -150,4 +147,6 @@
     <string name="lib_selected">%1$d selected</string>
     <string name="lib_select_all">All</string>
     <string name="lib_share">Share</string>
+    <string name="gen_size">Shape size</string>
+    <string name="gen_color_hint">Long-press a saved color to delete it.</string>
 </resources>
