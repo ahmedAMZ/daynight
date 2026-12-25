@@ -148,5 +148,4 @@
     <string name="lib_select_all">All</string>
     <string name="lib_share">Share</string>
     <string name="gen_size">Shape size</string>
-    <string name="gen_color_hint">Long-press a saved color to delete it.</string>
 </resources>
