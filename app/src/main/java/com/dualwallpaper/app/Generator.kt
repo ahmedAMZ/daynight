@@ -3,6 +3,8 @@ package com.dualwallpaper.app
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.CornerPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -23,6 +25,49 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
+
+/** Photo-editor style adjustments applied on top of the generated wallpaper (all 0 = untouched). */
+data class Tune(
+    val brightness: Float = 0f, // -1..1
+    val contrast: Float = 0f,   // -1..1
+    val warmth: Float = 0f,     // -1..1
+    val tint: Float = 0f,       // -1..1
+    val fade: Float = 0f,       // 0..1
+    val vignette: Float = 0f    // 0..1
+) {
+    val isNeutral: Boolean
+        get() = brightness == 0f && contrast == 0f && warmth == 0f && tint == 0f && fade == 0f && vignette == 0f
+
+    operator fun get(i: Int): Float = when (i) {
+        0 -> brightness
+        1 -> contrast
+        2 -> warmth
+        3 -> tint
+        4 -> fade
+        else -> vignette
+    }
+
+    fun with(i: Int, v: Float): Tune = when (i) {
+        0 -> copy(brightness = v)
+        1 -> copy(contrast = v)
+        2 -> copy(warmth = v)
+        3 -> copy(tint = v)
+        4 -> copy(fade = v)
+        else -> copy(vignette = v)
+    }
+
+    fun serialize(): String = listOf(brightness, contrast, warmth, tint, fade, vignette).joinToString(",")
+
+    companion object {
+        val NONE = Tune()
+
+        fun parse(text: String?): Tune {
+            val v = text.orEmpty().split(",").mapNotNull { it.trim().toFloatOrNull() }
+            if (v.size < 6) return NONE
+            return Tune(v[0], v[1], v[2], v[3], v[4], v[5])
+        }
+    }
+}
 
 enum class GenStyle {
     BLOBS, SHAPES, ORGANIC, AURORA, TILES, CONTOUR, PASTEL, EDGE, GLASS, FLOW,
@@ -151,7 +196,8 @@ object Generator {
         dark: Boolean,
         count: Int,
         allowed: List<ShapeKind> = emptyList(),
-        size: Float = 1f
+        size: Float = 1f,
+        tune: Tune = Tune.NONE
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -187,8 +233,52 @@ object Generator {
             GenStyle.MOLECULE -> molecule(canvas, w, h, palette, rnd, n)
             GenStyle.ATOM -> atom(canvas, w, h, palette, rnd, n)
         }
-        return bitmap
+        return if (tune.isNeutral) bitmap else applyTune(bitmap, tune)
     }
+
+    private fun scaleMatrix(r: Float, g: Float, b: Float, add: Float = 0f) = ColorMatrix(
+        floatArrayOf(
+            r, 0f, 0f, 0f, add,
+            0f, g, 0f, 0f, add,
+            0f, 0f, b, 0f, add,
+            0f, 0f, 0f, 1f, 0f
+        )
+    )
+
+    private fun applyTune(src: Bitmap, t: Tune): Bitmap {
+        val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        val cm = ColorMatrix()
+        if (t.brightness != 0f) cm.postConcat(scaleMatrix(1f, 1f, 1f, t.brightness * 64f))
+        if (t.contrast != 0f) {
+            val k = 1f + 0.6f * t.contrast
+            cm.postConcat(scaleMatrix(k, k, k, 128f * (1f - k)))
+        }
+        if (t.warmth != 0f) cm.postConcat(scaleMatrix(1f + 0.16f * t.warmth, 1f, 1f - 0.16f * t.warmth))
+        if (t.tint != 0f) cm.postConcat(scaleMatrix(1f + 0.05f * t.tint, 1f - 0.14f * t.tint, 1f + 0.05f * t.tint))
+        if (t.fade != 0f) {
+            val k = 1f - 0.28f * t.fade
+            cm.postConcat(scaleMatrix(k, k, k, 255f * (1f - k) * 0.55f))
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        paint.colorFilter = ColorMatrixColorFilter(cm)
+        c.drawBitmap(src, 0f, 0f, paint)
+        src.recycle()
+        if (t.vignette > 0f) {
+            val w = out.width.toFloat()
+            val h = out.height.toFloat()
+            val v = Paint(Paint.ANTI_ALIAS_FLAG)
+            v.shader = RadialGradient(
+                w / 2f, h / 2f, hypot(w, h) / 2f,
+                intArrayOf(0x00000000, 0x00000000, ColorUtils.setAlphaComponent(0xFF000000.toInt(), (t.vignette * 170f).toInt())),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            c.drawRect(0f, 0f, w, h, v)
+        }
+        return out
+    }
+
 
     private fun newPaint() = Paint(Paint.ANTI_ALIAS_FLAG)
 

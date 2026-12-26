@@ -151,4 +151,12 @@
     <string name="gen_color_hint">اضغط مطولاً على لون محفوظ لحذفه.</string>
     <string name="gen_tip_swipe">نصيحة: اسحب المعاينة لليسار للخلفية التالية (وتتولّد خلفية جديدة بعد آخر خلفية) ولليمين للرجوع للسابقة.</string>
     <string name="gen_tip_gotit">تمام</string>
+    <string name="tab_adjust">تعديل</string>
+    <string name="tool_brightness">السطوع</string>
+    <string name="tool_contrast">التباين</string>
+    <string name="tool_warmth">الدفء</string>
+    <string name="tool_tint">الصبغة</string>
+    <string name="tool_fade">البهتان</string>
+    <string name="tool_vignette">التظليل</string>
+    <string name="adjust_reset">إعادة ضبط التعديلات</string>
 </resources>

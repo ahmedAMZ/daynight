@@ -38,6 +38,7 @@ object Backup {
                 settings.put("genShapes", gen.shapes)
                 settings.put("genColors", Store.customColors(context))
                 settings.put("genSize", Store.genSize(context).toDouble())
+                settings.put("genTune", Store.genTune(context))
                 val counts = JSONObject()
                 for ((style, value) in Store.allStyleCounts(context)) counts.put(style, value)
                 settings.put("styleCounts", counts)
@@ -106,6 +107,7 @@ object Backup {
         Store.setEnabled(context, json.optBoolean("enabled", false))
         if (json.has("genColors")) Store.setCustomColors(context, json.optString("genColors"))
         Store.setGenSize(context, json.optDouble("genSize", 1.0).toFloat())
+        Store.setGenTune(context, json.optString("genTune", ""))
         Store.saveGen(
             context,
             json.optDouble("genHue", 200.0).toFloat(),

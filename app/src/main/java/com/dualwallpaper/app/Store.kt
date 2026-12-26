@@ -49,6 +49,12 @@ object Store {
         prefs(context).edit().putBoolean("tip_swipe_done", done).apply()
     }
 
+    fun genTune(context: Context): String = prefs(context).getString("gen_tune", "") ?: ""
+
+    fun setGenTune(context: Context, value: String) {
+        prefs(context).edit().putString("gen_tune", value).apply()
+    }
+
     fun genSize(context: Context): Float = prefs(context).getFloat("gen_size", 1f)
 
     fun setGenSize(context: Context, size: Float) {

@@ -6,6 +6,22 @@ class Release(val version: String, val en: List<String>, val ar: List<String>)
 object Changelog {
     val releases: List<Release> = listOf(
         Release(
+            "1.31.0",
+            en = listOf("Custom color window: a flexible grid of 96 round swatches (24 hues in 4 saturation bands) that adapts to the window width, instead of the square tiles."),
+            ar = listOf("نافذة اللون المخصص: شبكة مرنة من 96 لوناً دائرياً (24 درجة لون في 4 مستويات تشبع) تتكيّف مع عرض النافذة بدل المربعات.")
+        ),
+        Release(
+            "1.30.0",
+            en = listOf(
+                "Generator: new Adjust button next to Colors, with photo-editor style icon tools: Hue, Saturation and the new Brightness, Contrast, Warmth, Tint, Fade and Vignette. Hue and Saturation moved here from the Colors window.",
+                "Generator: Use as wallpaper and Save to device now keep your shape size too."
+            ),
+            ar = listOf(
+                "المولّد: زر جديد اسمه تعديل بجوار الألوان، بأدوات على شكل أيقونات مثل محرر الصور: درجة اللون والتشبع وجديد السطوع والتباين والدفء والصبغة والبهتان والتظليل. نُقل شريطا درجة اللون والتشبع من نافذة الألوان إليه.",
+                "المولّد: تعيين كخلفية والحفظ على الجهاز أصبحا يحافظان على حجم الأشكال أيضاً."
+            )
+        ),
+        Release(
             "1.29.0",
             en = listOf("Generator: Shuffle, Set as wallpaper, Save to device and the heart are now one bar of icons, right above the Colors / Style / Shapes bar."),
             ar = listOf("المولّد: أزرار العشوائي والتعيين كخلفية والحفظ على الجهاز والقلب أصبحت في شريط واحد من الأيقونات فوق شريط الألوان والنمط والأشكال مباشرة.")

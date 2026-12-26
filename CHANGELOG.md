@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.31.0
+- نافذة اللون المخصص: شبكة مرنة من 96 لوناً دائرياً بدل المربعات.
+- Custom color window: a flexible grid of 96 round swatches instead of the square tiles.
+
+## 1.30.0
+- المولّد: زر "تعديل" بجوار الألوان بأدوات أيقونات (درجة اللون، التشبع، السطوع، التباين، الدفء، الصبغة، البهتان، التظليل).
+- Generator: new Adjust button next to Colors with photo-editor icon tools; Hue and Saturation moved there.
+- Generator: Use as wallpaper / Save to device keep the shape size.
+
 ## 1.29.0
 - المولّد: أزرار العشوائي والتعيين كخلفية والحفظ على الجهاز والقلب في شريط أيقونات واحد فوق شريط الألوان والأشكال.
 - Generator: Shuffle, Set as wallpaper, Save to device and the heart in one icon bar above the Colors / Style / Shapes bar.

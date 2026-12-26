@@ -1,5 +1,7 @@
 package com.dualwallpaper.app.ui
 
+import androidx.compose.foundation.horizontalScroll
+import com.dualwallpaper.app.Tune
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.style.TextAlign
@@ -146,7 +148,8 @@ private class Params(
     val seed: Long,
     val count: Int,
     val kinds: List<ShapeKind>,
-    val size: Float
+    val size: Float,
+    val tune: Tune
 )
 
 private val presetHues = listOf(355f, 25f, 48f, 130f, 175f, 205f, 255f, 285f, 325f)
@@ -200,6 +203,7 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
     var sat by remember { mutableFloatStateOf(edit?.sat ?: saved.sat) }
     var count by remember { mutableIntStateOf(initialCount) }
     var shapeSize by remember { mutableFloatStateOf(edit?.size ?: Store.genSize(context)) }
+    var tune by remember { mutableStateOf(Tune.parse(edit?.tune ?: Store.genTune(context))) }
     var style by remember { mutableStateOf(initialStyle) }
     var seed by remember { mutableLongStateOf(initialSeed) }
     var kinds by remember { mutableStateOf(initialKinds) }
@@ -211,10 +215,11 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
     var favBusy by remember { mutableStateOf(false) }
     val heartScale = remember { Animatable(1f) }
     var sheet by rememberSaveable { mutableIntStateOf(-1) }
+    var tool by rememberSaveable { mutableIntStateOf(0) }
 
     // History of generated wallpapers, for the previous / next arrows.
     val history = remember {
-        mutableStateListOf(Params(hue, sat, initialStyle, initialSeed, initialCount, initialKinds, shapeSize))
+        mutableStateListOf(Params(hue, sat, initialStyle, initialSeed, initialCount, initialKinds, shapeSize, tune))
     }
     var idx by remember { mutableIntStateOf(0) }
     var showColorDialog by remember { mutableStateOf(false) }
@@ -247,14 +252,14 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
     }
 
     // Regenerate the preview whenever an input changes (slider moves are debounced).
-    LaunchedEffect(hue, sat, style, seed, count, kinds, shapeSize) {
-        val snap = Params(hue, sat, style, seed, count, kinds, shapeSize)
+    LaunchedEffect(hue, sat, style, seed, count, kinds, shapeSize, tune) {
+        val snap = Params(hue, sat, style, seed, count, kinds, shapeSize, tune)
         val at = idx
         delay(120)
         val pair = withContext(Dispatchers.Default) {
             Pair(
-                Generator.generate(previewW, previewH, snap.hue, snap.sat, snap.style, snap.seed, false, snap.count, snap.kinds, snap.size),
-                Generator.generate(previewW, previewH, snap.hue, snap.sat, snap.style, snap.seed, true, snap.count, snap.kinds, snap.size)
+                Generator.generate(previewW, previewH, snap.hue, snap.sat, snap.style, snap.seed, false, snap.count, snap.kinds, snap.size, snap.tune),
+                Generator.generate(previewW, previewH, snap.hue, snap.sat, snap.style, snap.seed, true, snap.count, snap.kinds, snap.size, snap.tune)
             )
         }
         light = pair.first
@@ -262,13 +267,14 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
         if (at in history.indices) history[at] = snap
         Store.saveGen(context, snap.hue, snap.sat, snap.style?.name ?: "", snap.count, snap.kinds.joinToString(",") { it.name })
         Store.setGenSize(context, snap.size)
+        Store.setGenTune(context, snap.tune.serialize())
     }
 
     val seedColor = hslColor(hue, sat, 0.5f)
     val resolvedStyle = Generator.resolveStyle(style, seed)
     val countSpec = Generator.spec(resolvedStyle)
     val shownCount = count.coerceIn(countSpec.min, countSpec.max)
-    val currentKey = "$hue|$sat|${style?.name}|$seed|$shownCount|${kinds.joinToString(",") { it.name }}"
+    val currentKey = "$hue|$sat|${style?.name}|$seed|$shownCount|${kinds.joinToString(",") { it.name }}|$shapeSize|${tune.serialize()}"
     val isFavorite = favorites.containsKey(currentKey)
     LaunchedEffect(Unit) {
         if (edit != null && editId != null) favorites[currentKey] = editId
@@ -285,6 +291,7 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
         seed = p.seed
         count = p.count
         shapeSize = p.size
+        tune = p.tune
         kinds = p.kinds
     }
 
@@ -304,7 +311,7 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                 newKinds = savedKinds(context, after)
             }
         }
-        val p = Params(hue, sat, style, newSeed, newCount, newKinds, shapeSize)
+        val p = Params(hue, sat, style, newSeed, newCount, newKinds, shapeSize, tune)
         history.add(p)
         while (history.size > 60) history.removeAt(0)
         idx = history.size - 1
@@ -473,15 +480,15 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         val key = currentKey
-                        val recipe = Recipe(hue, sat, resolvedStyle.name, seed, shownCount, kinds.joinToString(",") { it.name }, shapeSize)
+                        val recipe = Recipe(hue, sat, resolvedStyle.name, seed, shownCount, kinds.joinToString(",") { it.name }, shapeSize, tune.serialize())
                         val st = style
                         val kd = kinds
                         scope.launch {
                             busy = true
                             val ok = withContext(Dispatchers.IO) {
                                 try {
-                                    val l = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, false, recipe.count, kd, recipe.size)
-                                    val d = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, true, recipe.count, kd, recipe.size)
+                                    val l = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, false, recipe.count, kd, recipe.size, Tune.parse(recipe.tune))
+                                    val d = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, true, recipe.count, kd, recipe.size, Tune.parse(recipe.tune))
                                     val done = Library.add(context, l, d, recipe, editId) != null
                                     l.recycle()
                                     d.recycle()
@@ -532,12 +539,14 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                         val sd = seed
                         val cn = shownCount
                         val kd = kinds
+                        val sz = shapeSize
+                        val tn = tune
                         scope.launch {
                             busy = true
                             val ok = withContext(Dispatchers.IO) {
                                 try {
-                                    val l = Generator.generate(screenW, screenH, h, s, st, sd, false, cn, kd)
-                                    val d = Generator.generate(screenW, screenH, h, s, st, sd, true, cn, kd)
+                                    val l = Generator.generate(screenW, screenH, h, s, st, sd, false, cn, kd, sz, tn)
+                                    val d = Generator.generate(screenW, screenH, h, s, st, sd, true, cn, kd, sz, tn)
                                     val savedLight = Store.saveBitmap(context, Mode.LIGHT, l)
                                     val savedDark = Store.saveBitmap(context, Mode.DARK, d)
                                     l.recycle()
@@ -570,12 +579,14 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                         val sd = seed
                         val cn = shownCount
                         val kd = kinds
+                        val sz = shapeSize
+                        val tn = tune
                         scope.launch {
                             busy = true
                             val ok = withContext(Dispatchers.IO) {
                                 try {
-                                    val l = Generator.generate(screenW, screenH, h, s, st, sd, false, cn, kd)
-                                    val d = Generator.generate(screenW, screenH, h, s, st, sd, true, cn, kd)
+                                    val l = Generator.generate(screenW, screenH, h, s, st, sd, false, cn, kd, sz, tn)
+                                    val d = Generator.generate(screenW, screenH, h, s, st, sd, true, cn, kd, sz, tn)
                                     val stamp = System.currentTimeMillis()
                                     val a = Gallery.saveBitmap(context, l, "DayNight_${stamp}_light")
                                     val b = Gallery.saveBitmap(context, d, "DayNight_${stamp}_dark")
@@ -602,7 +613,7 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                         onClick = heart@{
                         if (favBusy) return@heart
                         val key = currentKey
-                        val recipe = Recipe(hue, sat, resolvedStyle.name, seed, shownCount, kinds.joinToString(",") { it.name }, shapeSize)
+                        val recipe = Recipe(hue, sat, resolvedStyle.name, seed, shownCount, kinds.joinToString(",") { it.name }, shapeSize, tune.serialize())
                         val st = style
                         val kd = kinds
                         val existing = favorites[key]
@@ -623,8 +634,8 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                             scope.launch {
                                 val id = withContext(Dispatchers.IO) {
                                     try {
-                                        val l = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, false, recipe.count, kd, recipe.size)
-                                        val d = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, true, recipe.count, kd, recipe.size)
+                                        val l = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, false, recipe.count, kd, recipe.size, Tune.parse(recipe.tune))
+                                        val d = Generator.generate(screenW, screenH, recipe.hue, recipe.sat, st, recipe.seed, true, recipe.count, kd, recipe.size, Tune.parse(recipe.tune))
                                         val newId = Library.add(context, l, d, recipe)
                                         l.recycle()
                                         d.recycle()
@@ -668,9 +679,10 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     var lastSheet by remember { mutableIntStateOf(0) }
     if (sheet >= 0) lastSheet = sheet
-    val pivot = ((lastSheet + 0.5f) / 3f).let { if (rtl) 1f - it else it }
+    val pivot = ((lastSheet + 0.5f) / 4f).let { if (rtl) 1f - it else it }
     val tabs = listOf(
         Triple(R.drawable.ic_tab_color, R.string.tab_colors, R.string.tab_colors),
+        Triple(R.drawable.ic_tab_adjust, R.string.tab_adjust, R.string.tab_adjust),
         Triple(R.drawable.ic_tab_style, R.string.gen_style, R.string.gen_style),
         Triple(R.drawable.ic_tab_shapes, R.string.tab_shapes, R.string.tab_shapes)
     )
@@ -782,23 +794,117 @@ fun GeneratorScreen(editId: String?, onBack: () -> Unit) {
                     Text(stringResource(R.string.gen_color_hint), style = MaterialTheme.typography.bodySmall)
                 }
 
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.gen_hue), style = MaterialTheme.typography.labelLarge)
-                Slider(
-                    value = hue,
-                    onValueChange = { hue = it },
-                    valueRange = 0f..360f,
-                    colors = SliderDefaults.colors(thumbColor = seedColor, activeTrackColor = seedColor)
-                )
-                Text(stringResource(R.string.gen_saturation), style = MaterialTheme.typography.labelLarge)
-                Slider(
-                    value = sat,
-                    onValueChange = { sat = it },
-                    valueRange = 0.3f..1f,
-                    colors = SliderDefaults.colors(thumbColor = seedColor, activeTrackColor = seedColor)
-                )
+                Spacer(Modifier.height(4.dp))
                     }
                     1 -> {
+                val tools = listOf(
+                    R.drawable.ic_tab_color to R.string.gen_hue,
+                    R.drawable.ic_tool_saturation to R.string.gen_saturation,
+                    R.drawable.ic_tool_brightness to R.string.tool_brightness,
+                    R.drawable.ic_tool_contrast to R.string.tool_contrast,
+                    R.drawable.ic_tool_warmth to R.string.tool_warmth,
+                    R.drawable.ic_tool_tint to R.string.tool_tint,
+                    R.drawable.ic_tool_fade to R.string.tool_fade,
+                    R.drawable.ic_tool_vignette to R.string.tool_vignette
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    tools.forEachIndexed { i, (icon, label) ->
+                        val picked = tool == i
+                        val modified = i >= 2 && tune[i - 2] != 0f
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { tool = i }
+                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (picked) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                            ) {
+                                Icon(
+                                    painterResource(icon),
+                                    contentDescription = null,
+                                    tint = if (picked) MaterialTheme.colorScheme.onPrimaryContainer
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (modified) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(8.dp)
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(label),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (picked) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                val ti = tool - 2
+                val toolValue = when (tool) {
+                    0 -> hue
+                    1 -> sat
+                    else -> tune[ti]
+                }
+                val toolRange = when (tool) {
+                    0 -> 0f..360f
+                    1 -> 0.3f..1f
+                    else -> if (ti >= 4) 0f..1f else -1f..1f
+                }
+                val toolText = when (tool) {
+                    0 -> "${hue.roundToInt()}\u00B0"
+                    1 -> "${(sat * 100).roundToInt()}%"
+                    else -> "${(tune[ti] * 100).roundToInt()}"
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(stringResource(tools[tool].second), style = MaterialTheme.typography.labelLarge)
+                    Text(toolText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
+                Slider(
+                    value = toolValue,
+                    onValueChange = { v ->
+                        when (tool) {
+                            0 -> hue = v
+                            1 -> sat = v
+                            else -> tune = tune.with(ti, v)
+                        }
+                    },
+                    valueRange = toolRange,
+                    colors = SliderDefaults.colors(thumbColor = seedColor, activeTrackColor = seedColor)
+                )
+                if (!tune.isNeutral) {
+                    TextButton(onClick = { tune = Tune.NONE }) {
+                        Text(stringResource(R.string.adjust_reset))
+                    }
+                }
+                    }
+                    2 -> {
                 Text(stringResource(R.string.gen_style), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 val styles: List<GenStyle?> = listOf<GenStyle?>(null) + GenStyle.values().toList()
@@ -1072,29 +1178,37 @@ private fun ColorPickerDialog(
                         .background(preview)
                 )
                 Spacer(Modifier.height(12.dp))
-                // Flexible grid: 9 hues across, 5 saturation levels down; cells stretch to the dialog width.
-                val hues = listOf(0f, 25f, 45f, 90f, 140f, 180f, 215f, 265f, 320f)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(1f, 0.82f, 0.65f, 0.48f, 0.32f).forEach { rowSat ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            hues.forEach { cellHue ->
-                                val picked = abs(cellHue - h) < 1f && abs(rowSat - s) < 0.01f
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .aspectRatio(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(hslColor(cellHue, rowSat, 0.5f))
-                                        .then(
-                                            if (picked) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(8.dp))
-                                            else Modifier
-                                        )
-                                        .clickable {
-                                            h = cellHue
-                                            s = rowSat
-                                            hex = hexOf(cellHue, rowSat)
-                                        }
-                                )
+                // Flexible grid of round swatches: the number of columns adapts to the dialog width and the
+                // circles stretch to fill it. 24 hues in 4 saturation bands.
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val gap = 8.dp
+                    val cols = ((maxWidth + gap) / (30.dp + gap)).toInt().coerceAtLeast(4)
+                    val swatches = listOf(1f, 0.8f, 0.6f, 0.4f).flatMap { rowSat ->
+                        (0 until 24).map { it * 15f to rowSat }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                        swatches.chunked(cols).forEach { rowItems ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                                rowItems.forEach { (cellHue, rowSat) ->
+                                    val picked = abs(cellHue - h) < 1f && abs(rowSat - s) < 0.01f
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .aspectRatio(1f)
+                                            .clip(CircleShape)
+                                            .background(hslColor(cellHue, rowSat, 0.5f))
+                                            .then(
+                                                if (picked) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                                else Modifier
+                                            )
+                                            .clickable {
+                                                h = cellHue
+                                                s = rowSat
+                                                hex = hexOf(cellHue, rowSat)
+                                            }
+                                    )
+                                }
+                                repeat(cols - rowItems.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }

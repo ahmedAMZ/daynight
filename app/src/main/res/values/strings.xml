@@ -151,4 +151,12 @@
     <string name="gen_color_hint">Long-press a saved color to delete it.</string>
     <string name="gen_tip_swipe">Tip: swipe the previews left for the next wallpaper (a new one is generated after the last) and right to go back.</string>
     <string name="gen_tip_gotit">Got it</string>
+    <string name="tab_adjust">Adjust</string>
+    <string name="tool_brightness">Brightness</string>
+    <string name="tool_contrast">Contrast</string>
+    <string name="tool_warmth">Warmth</string>
+    <string name="tool_tint">Tint</string>
+    <string name="tool_fade">Fade</string>
+    <string name="tool_vignette">Vignette</string>
+    <string name="adjust_reset">Reset adjustments</string>
 </resources>
